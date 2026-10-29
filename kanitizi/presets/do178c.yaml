@@ -1,0 +1,7 @@
+name: do178c
+description: >-
+  DO-178C havacılık yazılımı — gereksinim, tasarım, kod ve doğrulama
+  arasında izlenebilirlik (§5.1/a kapanış amacı).
+requirement_prefixes: [REQ, FR, DER, SYS]
+warning_prefixes: []
+required_link_fields: [design, tests, evidence, verification]

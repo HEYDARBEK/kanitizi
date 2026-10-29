@@ -1,0 +1,233 @@
+"""Rapor üretimi: report.md + report.html (kendi kendine yeter, dış CSS yok)."""
+
+from __future__ import annotations
+
+import html
+from pathlib import Path
+
+from .models import Finding, RunManifest
+
+_PRIORITY_LABEL = {"P0": "P0 — release blocker", "P1": "P1 — kritik",
+                   "P2": "P2 — önemli", "P3": "P3 — bilgi/ufak"}
+_ORDER = ["P0", "P1", "P2", "P3"]
+
+
+def _group(findings: list[Finding]) -> dict[str, list[Finding]]:
+    out: dict[str, list[Finding]] = {p: [] for p in _ORDER}
+    for f in findings:
+        out.setdefault(getattr(f, "priority", "P3"), []).append(f)
+    return out
+
+
+def write_reports(out_dir: Path, manifest: RunManifest,
+                  findings: list[Finding], summary_text: str,
+                  agent_mode: str) -> tuple[Path, Path]:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    md = _markdown(manifest, findings, summary_text, agent_mode)
+    p_md = out_dir / "report.md"
+    p_md.write_text(md, encoding="utf-8")
+    p_html = out_dir / "report.html"
+    p_html.write_text(_html(manifest, findings, summary_text, agent_mode),
+                      encoding="utf-8")
+    return p_md, p_html
+
+
+def _markdown(m: RunManifest, findings: list[Finding],
+              summary: str, agent_mode: str) -> str:
+    lines = [
+        f"# Kanıtİzi Denetim Raporu — {m.run_id}",
+        "",
+        "| Alan | Değer |",
+        "|---|---|",
+        f"| Hedef | `{m.target_path}` |",
+        f"| Dosya sayısı | {m.target_file_count} |",
+        f"| Başlangıç / süre | {m.started_at} / {m.duration_s:.1f} sn |",
+        f"| Salt-okunur kanıtı | "
+        f"{'✅ hedef değişmedi' if m.target_readonly_verified else '❌ DOĞRULANAMADI'} |",
+        f"| Kapı kararı | **{m.verdict}** |",
+        f"| Toplam bulgu | {m.findings_total} "
+        f"({', '.join(f'{k}: {v}' for k, v in sorted(m.findings_by_priority.items()))}) |",
+        "",
+        "## Yönetici özeti",
+        "",
+        f"> Ajan modu: **{agent_mode}** — bu bölüm "
+        f"{'LLM üretimidir ve *Observed* seviyesindedir' if agent_mode == 'llm' else 'şablondur (deterministik)'}.",
+        "",
+        summary,
+        "",
+        "## Kontrol sonuçları",
+        "",
+        "| Check | Ad | Durum | Bulgu | Süre |",
+        "|---|---|---|---|---|",
+    ]
+    for c in m.checks:
+        status = {"pass": "✅ geçti", "fail": "❌ bulgu",
+                  "error": "⚠️ kontrol hatası"}[c["status"]]
+        err = f" — {c['error']}" if c["error"] else ""
+        lines.append(f"| {c['check_id']} | {c['check_name']} | {status}{err} "
+                     f"| {c['finding_count']} | {c['duration_s']} sn |")
+    lines += ["", "## Bulgular", ""]
+    grouped = _group(findings)
+    for p in _ORDER:
+        if not grouped.get(p):
+            continue
+        lines.append(f"### {_PRIORITY_LABEL[p]} ({len(grouped[p])})")
+        lines.append("")
+        for f in grouped[p]:
+            loc = f"`{f.file}:{f.line}` " if f.file else ""
+            lines.append(f"- **[{f.check_id} · {f.severity} · Verified] {loc}{f.message}**")
+            if f.evidence:
+                lines.append(f"  - Kanıt: {f.evidence}")
+            if f.remedy:
+                lines.append(f"  - Öneri: {f.remedy}")
+        lines.append("")
+    lines += [
+        "## İddia seviyeleri (D18)",
+        "",
+        "- Tüm check bulguları **Verified**: deterministik üretilmiştir ve aynı "
+        "girdiyle tekrarlanabilir.",
+        "- Yönetici özeti " + ("**Observed**" if agent_mode == "llm"
+                               else "şablon (deterministik)") + ".",
+        "- Bu rapor **Accepted** iddiası içermez; kabul, sahip onayı ve release "
+        "kapısı gerektirir.",
+        "",
+        "## Bilinen sınırlamalar",
+        "",
+    ]
+    lines += [f"- {lim}" for lim in m.known_limitations]
+    lines += [
+        "",
+        "## Kanıt dosyaları",
+        "",
+        "- `findings.jsonl` — makine-okunur bulgu kayıtları",
+        "- `run_manifest.json` — D18 formatında koşum manifestı (hedef hash'leri dahil)",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+_HTML_CSS = """
+body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;padding:24px;
+color:var(--foreground,#1a1a2e);background:var(--card,#fafafa);}
+h1{font-size:1.4rem;margin:0 0 4px;} h2{font-size:1.1rem;margin-top:28px;
+border-bottom:2px solid var(--accent,#4a6fa5);padding-bottom:4px;}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9rem;}
+th,td{border:1px solid var(--border,#ccc);padding:6px 10px;text-align:left;vertical-align:top;}
+th{background:var(--accent,#4a6fa5);color:#fff;font-weight:600;}
+.meta td:first-child{width:180px;background:#f0f2f8;}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.75rem;
+font-weight:700;color:#fff;}
+.P0{background:#c0392b;}.P1{background:#d35400;}.P2{background:#b7950b;}.P3{background:#7f8c8d;}
+.ok{color:#1e8449;font-weight:700;}.fail{color:#c0392b;font-weight:700;}
+.verdict-HOLD{background:#c0392b;color:#fff;padding:6px 14px;border-radius:6px;
+font-weight:700;display:inline-block;margin:6px 0;}
+.verdict-OK{background:#1e8449;color:#fff;padding:6px 14px;border-radius:6px;
+font-weight:700;display:inline-block;margin:6px 0;}
+.finding{border-left:4px solid var(--accent,#4a6fa5);padding:8px 12px;margin:10px 0;
+background:var(--background,#fff);box-shadow:0 1px 2px rgba(0,0,0,.06);}
+.finding .ev{color:var(--muted-foreground,#666);font-size:.85rem;margin-top:4px;}
+code{background:#eef;padding:1px 4px;border-radius:3px;font-size:.85rem;}
+blockquote{border-left:4px solid var(--accent,#4a6fa5);margin:8px 0;padding:4px 14px;
+background:var(--background,#fff);}
+footer{margin-top:32px;color:var(--muted-foreground,#888);font-size:.8rem;}
+"""
+
+
+def _html(m: RunManifest, findings: list[Finding],
+          summary: str, agent_mode: str) -> str:
+    e = html.escape
+    rows_meta = "".join(
+        f"<tr><td>{e(k)}</td><td>{e(str(v))}</td></tr>" for k, v in [
+            ("Hedef", m.target_path),
+            ("Dosya sayısı", m.target_file_count),
+            ("Başlangıç", m.started_at),
+            ("Süre (sn)", f"{m.duration_s:.1f}"),
+            ("Salt-okunur kanıtı",
+             "✅ hedef değişmedi" if m.target_readonly_verified else "❌ DOĞRULANAMADI"),
+            ("Toplam bulgu", m.findings_total),
+        ])
+    check_rows = "".join(
+        f"<tr><td><b>{e(c['check_id'])}</b></td><td>{e(c['check_name'])}</td>"
+        f"<td class=\"{'ok' if c['status']=='pass' else 'fail'}\">{e(c['status'])}"
+        + (f" — {e(c['error'])}" if c["error"] else "") +
+        f"</td><td>{c['finding_count']}</td><td>{c['duration_s']} sn</td></tr>"
+        for c in m.checks)
+    grouped = _group(findings)
+    fblocks = []
+    for p in _ORDER:
+        if not grouped.get(p):
+            continue
+        fblocks.append(f"<h2><span class='badge {p}'>{e(_PRIORITY_LABEL[p])}</span>"
+                       f" — {len(grouped[p])} bulgu</h2>")
+        for f in grouped[p]:
+            loc = f"<code>{e(f.file)}:{f.line}</code> " if f.file else ""
+            ev = f"<div class='ev'>Kanıt: {e(f.evidence)}</div>" if f.evidence else ""
+            rem = f"<div class='ev'>Öneri: {e(f.remedy)}</div>" if f.remedy else ""
+            fblocks.append(
+                f"<div class='finding'><b>[{e(f.check_id)} · {e(f.severity)} · Verified]</b> "
+                f"{loc}{e(f.message)}{ev}{rem}</div>")
+    lims = "".join(f"<li>{e(x)}</li>" for x in m.known_limitations)
+    return f"""<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kanıtİzi Raporu — {e(m.run_id)}</title>
+<style>{_HTML_CSS}</style></head><body>
+<h1>Kanıtİzi Denetim Raporu</h1>
+<p><code>{e(m.run_id)}</code> · araç v{e(m.tool_version)}</p>
+<div class="verdict-{e(m.verdict)}">KAPI KARARI: {e(m.verdict)}</div>
+<table class="meta"><tbody>{rows_meta}</tbody></table>
+<h2>Yönetici özeti <small>(ajan modu: {e(agent_mode)} —
+{'LLM, <i>Observed</i>' if agent_mode=='llm' else 'şablon, deterministik'})</small></h2>
+<blockquote>{e(summary).replace(chr(10), '<br>')}</blockquote>
+<h2>Kontrol sonuçları</h2>
+<table><tr><th>Check</th><th>Ad</th><th>Durum</th><th>Bulgu</th><th>Süre</th></tr>
+{check_rows}</table>
+{''.join(fblocks)}
+<h2>İddia seviyeleri (D18)</h2>
+<p>Tüm check bulguları <b>Verified</b> (deterministik, tekrarlanabilir).
+Yönetici özeti {'<b>Observed</b>' if agent_mode=='llm' else 'şablon'}.
+Bu rapor <b>Accepted</b> iddiası içermez.</p>
+<h2>Bilinen sınırlamalar</h2><ul>{lims}</ul>
+<footer>Kanıt dosyaları: findings.jsonl · run_manifest.json ·
+hedef hash öncesi/sonrası manifest içinde.</footer>
+</body></html>"""
+
+
+def write_index(out_root) -> "Path | None":
+    """Çıktı kökünde tüm koşumları listeleyen index.html üretir."""
+    import json as _json
+    e = html.escape
+    out_root = Path(out_root)
+    if not out_root.is_dir():
+        return None
+    runs = []
+    for d in out_root.iterdir():
+        mf = d / "run_manifest.json"
+        if mf.is_file():
+            try:
+                runs.append(_json.loads(mf.read_text(encoding="utf-8")))
+            except (OSError, ValueError):
+                continue
+    runs.sort(key=lambda m: m.get("run_id", ""), reverse=True)
+    rows = "".join(
+        f"<tr><td><a href='{r['run_id']}/report.html'>{e(r['run_id'])}</a></td>"
+        f"<td>{e(r.get('started_at', ''))}</td>"
+        f"<td>{e(r.get('target_path', ''))}</td>"
+        f"<td class='verdict-{e(r.get('verdict', ''))}'>{e(r.get('verdict', ''))}</td>"
+        f"<td>{r.get('findings_total', 0)}</td>"
+        f"<td>{e(str(r.get('findings_by_priority', {})))}</td>"
+        f"<td>{e(r.get('agent_mode', ''))}</td></tr>"
+        for r in runs)
+    html_page = f"""<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kanıtİzi — Koşum Dizini</title>
+<style>{_HTML_CSS}</style></head><body>
+<h1>Kanıtİzi — Koşum Dizini</h1>
+<p>{len(runs)} koşum. Web arayüzü için: <code>python serve.py</code></p>
+<table><tr><th>Koşum</th><th>Başlangıç</th><th>Hedef</th>
+<th>Karar</th><th>Bulgu</th><th>Dağılım</th><th>Ajan</th></tr>
+{rows}</table>
+</body></html>"""
+    p = out_root / "index.html"
+    p.write_text(html_page, encoding="utf-8")
+    return p

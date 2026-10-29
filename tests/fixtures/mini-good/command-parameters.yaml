@@ -1,0 +1,7 @@
+version: "0.1.0"
+parameters:
+  target: {type: string, required: true, description: Scope}
+  evidence: {type: enum, values: [none, required], default: required}
+validation:
+  unknown_parameter: reject
+  missing_required_parameter: reject

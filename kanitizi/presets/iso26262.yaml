@@ -1,0 +1,7 @@
+name: iso26262
+description: >-
+  ISO 26262 fonksiyonel güvenlik — gereksinimden tasarıma ve doğrulamaya
+  izlenebilirlik kapanışı. Güvenlik gereksinimleri (SR/SAF) dahil.
+requirement_prefixes: [REQ, FR, SR, SYS, SRS, SAF, ASR]
+warning_prefixes: []
+required_link_fields: [design, tests, evidence]

@@ -1,0 +1,34 @@
+version: "0.1.0"
+status: fixture registry; remaining requirements are release blockers until added.
+coverage_rule: Every FR, NFR, and applicable PRD item must have design, contract, test, eval, and evidence links before release.
+requirements:
+  - id: PRD-001
+    design: [DES-001]
+    contract: [CONTRACT-001]
+    tests: [TEST-001]
+    evals: [EVAL-001]
+    evidence: [EVID-001]
+  - id: PRD-002
+    design: [DES-002]
+    contract: [CONTRACT-002]
+    tests: [TEST-002]
+    evals: [EVAL-002]
+    evidence: [EVID-002]
+  - id: FR-001
+    design: [DES-003]
+    contract: [CONTRACT-003]
+    tests: [TEST-003]
+    evals: [EVAL-003]
+    evidence: [EVID-003]
+  - id: FR-002
+    design: [DES-004]
+    contract: [CONTRACT-004]
+    tests: [TEST-004]
+    evals: [EVAL-004]
+    evidence: [EVID-004]
+  - id: NFR-001
+    design: [DES-005]
+    contract: [CONTRACT-005]
+    tests: [TEST-005]
+    evals: [EVAL-005]
+    evidence: [EVID-005]

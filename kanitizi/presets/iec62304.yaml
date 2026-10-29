@@ -1,0 +1,7 @@
+name: iec62304
+description: >-
+  IEC 62304 tıbbi yazılım yaşam döngüsü — yazılım gereksinimlerinden
+  tasarım, doğrulama ve kanıt bağlantılarına kapanış.
+requirement_prefixes: [REQ, FR, RISK, SYS]
+warning_prefixes: []
+required_link_fields: [design, tests, evidence]

@@ -1,0 +1,180 @@
+"""Kanıtİzi CLI — tek komutla uçtan uca salt-okunur denetim koşusu.
+
+Akış (D01 §6 işletim modeli):
+  keşif → hash öncesi → deterministik check'ler → triaj → (opsiyonel LLM özeti)
+  → hash sonrası (read-only kanıtı) → rapor + findings.jsonl + run_manifest.json
+run_audit() hem CLI hem serve.py (web arayüzü) tarafından kullanılır.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import __version__, TOOL_NAME
+from .agent import _template_summary, llm_summary, triage
+from .checks import ALL_CHECKS, run_checks
+from .discovery import TargetContext
+from .hashutil import digest_target
+from .models import RunManifest
+from .presets import available as available_presets
+from .presets import load_preset
+from .render import write_index, write_reports
+
+KNOWN_LIMITATIONS = [
+    "v1 yalnızca yapısal/deterministik kuralları denetler; doküman içeriğinin "
+    "anlamsal kalitesi ölçülmez.",
+    "Aynı sayfa çapaları (#anchor) ve dış (http/https) linkler kapsam dışıdır.",
+    "docx/xlsx bulgularındaki satır numaraları paragraf/satır indeksidir "
+    "(dosya biçimi gerçek satır numarası taşımaz).",
+    "validation-protocol'in bütçe aritmetiği, izin eşleme ve durum-değişmezi "
+    "kontrolleri v2 kapsamıdır.",
+    "Yönetici özeti LLM ile üretildiyse Observed seviyesindedir; bulgu kümesi "
+    "bundan etkilenmez.",
+    "Rapor dili Türkçedir.",
+]
+
+
+def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
+              no_llm: bool = False, preset_name: str = "generic",
+              req_prefixes: str | None = None, quiet: bool = False) -> dict:
+    """Bir denetim koşumu yürütür ve sonuç özeti döner.
+
+    Dönen sözlük: run_id, out_dir, manifest (RunManifest), findings.
+    Hedef pakete asla yazılmaz; tüm çıktı out/<run_id>/ altındadır.
+    """
+    t_start = time.perf_counter()
+    started_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" \
+        + uuid.uuid4().hex[:6]
+
+    preset = load_preset(preset_name)
+    if req_prefixes:
+        preset.requirement_prefixes = [p.strip().upper()
+                                       for p in req_prefixes.split(",") if p.strip()]
+
+    ctx = TargetContext(target, preset)
+
+    # read-only kanıtı: koşum öncesi hedef özeti
+    digest_before, file_count = digest_target(ctx.root)
+    out_root = Path(out)
+    if out_root.resolve().is_relative_to(ctx.root):
+        raise ValueError("çıktı klasörü hedef paketin içinde olamaz")
+
+    selected = checks
+    if selected:
+        unknown = [c for c in selected if c not in ALL_CHECKS]
+        if unknown:
+            raise ValueError(f"bilinmeyen check: {unknown}")
+
+    results = run_checks(ctx, selected)
+    findings = triage([f for r in results for f in r.findings])
+    for i, f in enumerate(findings, 1):
+        f.finding_id = f"F-{i:04d}"
+
+    by_priority: dict[str, int] = {}
+    for f in findings:
+        by_priority[f.priority] = by_priority.get(f.priority, 0) + 1
+    verdict = "HOLD" if (by_priority.get("P0", 0) or by_priority.get("P1", 0)) \
+        else "OK"
+
+    # ajan katmanı (opsiyonel LLM) — check sonuçlarını asla değiştirmez
+    summary_text, llm_info = (None, None)
+    if not no_llm:
+        summary_text, llm_info = llm_summary(findings, {
+            "target_file_count": file_count,
+            "verdict": verdict,
+            "run_id": run_id,
+            "preset": preset.name,
+        })
+    agent_mode = ("llm" if llm_info and llm_info.get("model")
+                  else "fallback" if llm_info else "disabled")
+    if summary_text is None:
+        summary_text = _template_summary(findings, {
+            "target_file_count": file_count, "verdict": verdict})
+
+    # read-only kanıtı: koşum sonrası hedef özeti
+    digest_after, _ = digest_target(ctx.root)
+    readonly_ok = digest_after == digest_before
+
+    out_dir = out_root / run_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with open(out_dir / "findings.jsonl", "w", encoding="utf-8") as fh:
+        for f in findings:
+            fh.write(json.dumps(f.to_dict(), ensure_ascii=False) + "\n")
+
+    finished_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    manifest = RunManifest(
+        run_id=run_id, tool=TOOL_NAME, tool_version=__version__,
+        started_at=started_at, finished_at=finished_at,
+        target_path=str(ctx.root), target_file_count=file_count,
+        target_digest_before=digest_before, target_digest_after=digest_after,
+        target_readonly_verified=readonly_ok,
+        checks=[r.to_dict() for r in results],
+        findings_total=len(findings), findings_by_priority=by_priority,
+        verdict=verdict, agent_mode=agent_mode, llm=llm_info,
+        duration_s=time.perf_counter() - t_start,
+        known_limitations=KNOWN_LIMITATIONS,
+        claim_levels_note=("Check bulguları Verified (deterministik, tekrarlanabilir); "
+                           "LLM özeti Observed; Accepted iddiası üretilmez."),
+        preset=preset.name,
+    )
+    manifest.write(out_dir / "run_manifest.json")
+    p_md, p_html = write_reports(out_dir, manifest, findings,
+                                 summary_text, agent_mode)
+    write_index(out_root)
+
+    if not quiet:
+        print(f"Koşum: {run_id}  (ön ayar: {preset.name})")
+        print(f"Hedef: {ctx.root} ({file_count} dosya)")
+        for r in results:
+            print(f"  [{r.check_id}] {r.check_name:24s} {r.status:5s} "
+                  f"{len(r.findings)} bulgu")
+        print(f"Toplam: {len(findings)} bulgu {by_priority}")
+        print(f"Salt-okunur kanıtı: "
+              f"{'✅ hedef değişmedi' if readonly_ok else '❌ DOĞRULANAMADI'}")
+        print(f"Kapı kararı: {verdict}")
+        print(f"Rapor: {p_md}")
+        print(f"       {p_html}")
+        print(f"Manifest: {out_dir / 'run_manifest.json'}")
+    return {"run_id": run_id, "out_dir": out_dir, "manifest": manifest,
+            "findings": findings, "verdict": verdict,
+            "readonly_verified": readonly_ok}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(
+        prog=TOOL_NAME,
+        description="Kanıtİzi — kanıtlı izlenebilirlik denetçisi (salt-okunur)")
+    ap.add_argument("--target", required=True,
+                    help="Denetlenecek paket klasörü")
+    ap.add_argument("--out", default="output",
+                    help="Çıktı kök klasörü (default: ./output)")
+    ap.add_argument("--checks",
+                    help="Virgülle ayrılmış check listesi (default: hepsi)")
+    ap.add_argument("--no-llm", action="store_true",
+                    help="LLM özetini atla (yalnızca deterministik çekirdek)")
+    ap.add_argument("--preset", default="generic",
+                    help=f"Denetim ön ayarı: {', '.join(available_presets())} "
+                         "veya yaml yolu (default: generic)")
+    ap.add_argument("--req-prefixes",
+                    help="Gereksinim öneklerini geçersiz kıl: ÖR 'FR,NFR,REQ'")
+    args = ap.parse_args(argv)
+    checks = [c.strip().upper() for c in args.checks.split(",")] \
+        if args.checks else None
+    try:
+        run_audit(args.target, args.out, checks, args.no_llm,
+                  args.preset, args.req_prefixes)
+    except (NotADirectoryError, FileNotFoundError, ValueError) as exc:
+        print(f"HATA: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,71 @@
+"""Web arayüzü (serve.py) duman testi — yerel HTTP sunucusu."""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import serve  # noqa: E402
+from tests.helpers import MINI_GOOD  # noqa: E402
+
+
+class ServeSmokeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.out = Path(cls.tmp.name) / "out"
+        cls.server = serve.create_server(cls.out, port=0)
+        cls.port = cls.server.server_address[1]
+        cls.thread = threading.Thread(target=cls.server.serve_forever,
+                                       daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.tmp.cleanup()
+
+    def _url(self, path="/"):
+        return f"http://127.0.0.1:{self.port}{path}"
+
+    def test_home_page(self):
+        with urllib.request.urlopen(self._url(), timeout=10) as r:
+            body = r.read().decode("utf-8")
+        self.assertEqual(r.status, 200)
+        self.assertIn("Kanıtİzi", body)
+        self.assertIn("Hedef klasör", body)
+
+    def test_run_via_form_redirects_to_report(self):
+        data = ("target=" + str(MINI_GOOD).replace("\\", "/")
+                + "&preset=generic&checks=C1&checks=C5&llm=off").encode()
+        req = urllib.request.Request(self._url("/run"), data=data,
+                                     method="POST")
+        with urllib.request.urlopen(req, timeout=60) as r:
+            self.assertEqual(r.status, 200)
+            final = r.url
+            body = r.read().decode("utf-8")
+        self.assertIn("/report/", final)
+        self.assertIn("Kanıtİzi Denetim Raporu", body)
+
+    def test_bad_target_returns_400(self):
+        data = b"target=C%3A%2Fyok%2Fboyle%2Fklasor&preset=generic"
+        req = urllib.request.Request(self._url("/run"), data=data,
+                                     method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                status = r.status
+        except urllib.error.HTTPError as exc:
+            status = exc.code
+            exc.close()  # yanıt gövdesini kapat (ResourceWarning önleme)
+        self.assertEqual(status, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

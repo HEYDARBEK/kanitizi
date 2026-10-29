@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Koşum çıktıları (raporlar run_manifest ile yeniden üretilebilir;
+# teslim kanıtı olarak ayrı arşivlenir)
+output/
+
+# Yerel denemeler
+*.tmp
+*.bak

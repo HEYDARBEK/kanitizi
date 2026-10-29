@@ -1,0 +1,6 @@
+version: "0.1.0"
+profiles:
+  - name: /AX-FIXTURE
+    purpose: Fixture workflow.
+    chain: [/AX-A, /AX-B]
+    defaults: {evidence: required}

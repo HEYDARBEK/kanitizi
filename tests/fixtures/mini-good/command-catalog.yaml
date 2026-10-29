@@ -1,0 +1,18 @@
+version: "0.1.0"
+commands:
+  - name: /AX-A
+    family: analysis
+    purpose: Fixture command A.
+    parameters: [target]
+    maps_to: [D01, D02]
+    output: report
+    risk: T0
+    side_effect: read
+  - name: /AX-B
+    family: gate
+    purpose: Fixture command B.
+    parameters: [target, evidence]
+    maps_to: [D03, D04]
+    output: gate-decision
+    risk: T1
+    side_effect: read
