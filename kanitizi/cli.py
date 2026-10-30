@@ -49,7 +49,7 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
               no_llm: bool = False, preset_name: str = "generic",
               req_prefixes: str | None = None, quiet: bool = False,
               draft_registry: bool = False, compare: str | None = None,
-              brand: str = "") -> dict:
+              brand: str = "", target_label: str = "") -> dict:
     """Bir denetim koşumu yürütür ve sonuç özeti döner.
 
     Dönen sözlük: run_id, out_dir, manifest (RunManifest), findings.
@@ -132,8 +132,10 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
             draft_text, draft_info = draft_result
             (out_dir / "registry-draft.yaml").write_text(
                 draft_text, encoding="utf-8")
+            # Gizlilik: rapor/manifest yalnız dosya adını taşır (sunucu yolu
+            # sızmaz); mutlak yol konsol çıktısında verilir.
             draft_info = {**draft_info, "c5_auto_added": c5_auto_added,
-                          "path": str(out_dir / "registry-draft.yaml")}
+                          "path": "registry-draft.yaml"}
 
     # v2 — önceki koşumla karşılaştırma (yeni/çözülen bulgular)
     comparison = None
@@ -179,6 +181,7 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
         claim_levels_note=("Check bulguları Verified (deterministik, tekrarlanabilir); "
                            "LLM özeti Observed; Accepted iddiası üretilmez."),
         preset=preset.name,
+        target_label=target_label or None,
         registry_draft=draft_info,
         comparison=comparison,
         brand=brand,
@@ -200,7 +203,8 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
         print(f"Kapı kararı: {verdict}")
         if draft_info:
             print(f"Kayıt taslağı (T1 — onay bekler): "
-                  f"{draft_info['path']} ({draft_info['missing_total']} id)")
+                  f"{out_dir / 'registry-draft.yaml'} "
+                  f"({draft_info['missing_total']} id)")
             if draft_info.get("c5_auto_added"):
                 print("Not: --draft-registry, C5'i otomatik ekledi "
                       "(kapanış hesabı için)")

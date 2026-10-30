@@ -1,5 +1,37 @@
 # Kanıtİzi Değişim Günlüğü
 
+## 4.0.0 (2026-10-30)
+
+**Web uygulaması MVP** — localhost aracından çok kullanıcılı ürüne
+dönüşümün ilk adımı (denetim motoru DEĞİŞMEDİ):
+
+- webapp.py + web/ paketi: kayıt/giriş (PBKDF2-SHA256, sunucu tarafı
+  oturumlar, HttpOnly+SameSite=Strict), organizasyon bazlı veri ayrımı
+  (tüm sorgular org-scoped), proje yönetimi, zip/çoklu dosya yükleme,
+  arka plan denetim kuyruğu (2 işçi), koşum durumu yoklaması, bulgu
+  filtreleme (öncelik/kontrol/önem/metin), rapor/manifest/bulgu/taslak
+  indirme + çalışma anı ZIP arşivi, white-label marka, karşılaştırmalı
+  koşum. Tamamı stdlib (SQLite, ThreadingHTTPServer, elle
+  multipart — cgi modülü 3.13+'ta yok).
+- Güvenlik: zip-slip ve sembolik bağlantı reddi, yükleme boyut sınırları
+  (dosya 50 MB / toplam 200 MB / 2000 üye / gövde 150 MB), giriş hız
+  sınırı, POST Origin kontrolü, CSP + nosniff başlıkları, rapor dosya
+  adı beyaz listesi.
+- Gizlilik: run_audit'a target_label parametresi — web raporlarında
+  sunucu dosya yolu yerine paket görüntü adı; kayıt taslağı yolu raporda
+  artık yalnız dosya adı; web koşumlarında LLM özeti kapalı (müşteri
+  verisi dış servise gitmez).
+- Lisanslamaya hazır: organizations.plan alanı ('pilot'); ödeme akışı
+  bilinçli olarak YOK.
+- F1 bağımsızlık düzeltmesi: eval GT'leri seeder/belge kaynaklı kusur
+  listelerinden id-bazlı yeniden yazıldı; bilgi amaçlı bulgular
+  doğruluk ölçümünden çıkarıldı (defects_only); Blueprint GT'si
+  'regression' olarak ayrıldı (doğruluk iddiasında kullanılmaz).
+  Bu düzeltme gruplu bulgu (tek bulgu çok id) eşleştirme hatasını da
+  açığa çıkardı ve giderdi.
+- Testler: 90 (Web MVP için +20: multipart, auth, storage saldırıları,
+  tam HTTP uçtan uca akış, org ayrımı, hız sınırı, origin, CSP).
+
 ## 3.1.0 (2026-10-30)
 
 **v4 sertleştirme** — dış incelemeden gelen maddeler + genel gözden geçirme:

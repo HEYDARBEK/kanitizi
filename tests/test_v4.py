@@ -198,6 +198,29 @@ class EvalHarnessTests(unittest.TestCase):
         self.assertTrue(res.perfect)
         self.assertEqual((res.precision, res.recall, res.f1), (1.0, 1.0, 1.0))
 
+    def test_grouped_finding_satisfies_multiple_expected(self):
+        """C5 eksik kapanışı gibi gruplu bulgular: tek bulgu, çok beklenti."""
+        findings = [{"check_id": "C5", "severity": "error",
+                     "message": "eksik: REQ-004, REQ-005, REQ-006"}]
+        expected = [{"check_id": "C5", "contains": "REQ-004"},
+                    {"check_id": "C5", "contains": "REQ-005"},
+                    {"check_id": "C5", "contains": "REQ-006"}]
+        res = evaluate_findings(findings, expected)
+        self.assertEqual((res.tp, res.fp, res.fn), (1, 0, 0))
+        self.assertEqual(res.recall, 1.0)
+        self.assertEqual(res.precision, 1.0)
+
+    def test_defects_only_excludes_info_findings(self):
+        findings = [{"check_id": "C5", "severity": "info",
+                     "message": "id şemaları: REQ (6)"},
+                    {"check_id": "C4", "severity": "error",
+                     "message": "kırık: yok.md"}]
+        expected = [{"check_id": "C4", "contains": "yok.md"}]
+        res = evaluate_findings(findings, expected, defects_only=True)
+        self.assertTrue(res.perfect)   # info bulgu FP sayılmaz
+        res2 = evaluate_findings(findings, expected)  # defects_only kapalı
+        self.assertEqual(res2.fp, 1)   # info bulgu FP olur
+
     def test_missed_defect_lowers_recall(self):
         findings = [{"check_id": "C5", "message": "eksik: REQ-004"}]
         expected = [{"check_id": "C5", "contains": "REQ-004"},

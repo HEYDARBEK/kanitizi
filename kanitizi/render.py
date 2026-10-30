@@ -43,6 +43,7 @@ def write_reports(out_dir: Path, manifest: RunManifest,
 
 def _markdown(m: RunManifest, findings: list[Finding],
               summary: str, agent_mode: str) -> str:
+    target_display = getattr(m, "target_label", None) or m.target_path
     lines = [
         f"# Kanıtİzi Denetim Raporu — {m.run_id}",
         "",
@@ -52,7 +53,7 @@ def _markdown(m: RunManifest, findings: list[Finding],
     lines += [
         "| Alan | Değer |",
         "|---|---|",
-        f"| Hedef | `{m.target_path}` |",
+        f"| Hedef | `{target_display}` |",
         f"| Dosya sayısı | {m.target_file_count} |",
         f"| Başlangıç / süre | {m.started_at} / {m.duration_s:.1f} sn |",
         f"| Salt-okunur kanıtı | "
@@ -181,9 +182,10 @@ footer{margin-top:32px;color:var(--muted-foreground,#888);font-size:.8rem;}
 def _html(m: RunManifest, findings: list[Finding],
           summary: str, agent_mode: str) -> str:
     e = html.escape
+    target_display = getattr(m, "target_label", None) or m.target_path
     rows_meta = "".join(
         f"<tr><td>{e(k)}</td><td>{e(str(v))}</td></tr>" for k, v in [
-            ("Hedef", m.target_path),
+            ("Hedef", target_display),
             ("Dosya sayısı", m.target_file_count),
             ("Başlangıç", m.started_at),
             ("Süre (sn)", f"{m.duration_s:.1f}"),
@@ -291,7 +293,7 @@ def write_index(out_root) -> "Path | None":
     rows = "".join(
         f"<tr><td><a href='{r['run_id']}/report.html'>{e(r['run_id'])}</a></td>"
         f"<td>{e(r.get('started_at', ''))}</td>"
-        f"<td>{e(r.get('target_path', ''))}</td>"
+        f"<td>{e(r.get('target_label') or r.get('target_path', ''))}</td>"
         f"<td class='verdict-{e(r.get('verdict', ''))}'>{e(r.get('verdict', ''))}</td>"
         f"<td>{r.get('findings_total', 0)}</td>"
         f"<td>{e(str(r.get('findings_by_priority', {})))}</td>"

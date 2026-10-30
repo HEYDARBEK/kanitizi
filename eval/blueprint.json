@@ -1,7 +1,9 @@
 {
   "package": "../Desktop/Agentic AI System Blueprint",
   "preset": "generic",
-  "description": "NOT: bu GT bu makinedeki kardeş klasöre bağlıdır (taşınabilir değil). Blueprint paketinin bilinen bulgu seti — regresyon göstergesi.",
+  "regression": true,
+  "source_of_truth": "REGRESYON GÖSTERGESİ (doğruluk GT'si DEĞİL): Blueprint paketinin bilinen bulgu seti. Bağımsız kusur tohumlayıcısı yoktur — bu dosya yalnızca davranış değişikliklerini yakalamak için referanstır ve doğruluk (F1) iddiasında KULLANILMAZ.",
+  "description": "NOT: bu GT bu makinedeki kardeş klasöre bağlıdır (taşınabilir değil).",
   "expected": [
     {"check_id": "C5", "contains": "10 NFR maddesi registry'de girdisiz", "why": "bilinen: NFR'ler registry dışı"},
     {"check_id": "C5", "contains": "8 FR maddesi registry'de girdisiz", "why": "bilinen: 8 FR registry dışı"},

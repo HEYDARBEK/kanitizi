@@ -1,6 +1,6 @@
 # Kanıtİzi — Kanıtlı İzlenebilirlik Denetçisi
 
-**Sürüm:** 3.1.0 · **Durum:** v4 sertleştirme ile uçtan uca demo edilir
+**Sürüm:** 4.0.0 · **Durum:** Web MVP (v4) + CLI — uçtan uca testli
 
 Tek-ajanlı, **salt-okunur** dokümantasyon paketi denetim aracı. "Agentic AI
 System Blueprint" mühendislik disiplininden türetilmiştir: her bulgu kanıtlı,
@@ -17,14 +17,15 @@ araç çökmez — ilgili check kurulum talimatı içeren bulgu üretir.
 ## Kullanım
 
 ```bash
-# Markdown/YAML paketi (ör. Blueprint)
+# Web uygulaması (çok kullanıcılı MVP — kayıt/giriş/proje/yükleme/koşum)
+python webapp.py                    # http://127.0.0.1:8780
+
+# Tek-kerelik yerel arayüz (oturumsuz, hızlı)
+python serve.py                     # http://127.0.0.1:8765
+
+# CLI
 python run.py --target "C:/.../Agentic AI System Blueprint" --out output
-
-# Word SRS + Excel izlenebilirlik matrisi (ticari senaryo)
 python run.py --target demo/customer-package --preset iso26262
-
-# Web arayüzü (yalnız 127.0.0.1)
-python serve.py                # http://127.0.0.1:8765
 
 # Seçenekler
 python run.py --target <paket> --no-llm          # yalnız deterministik çekirdek
@@ -86,7 +87,31 @@ manifest'e yazılır); **bulgu kümesi asla etkilenmez**.
 - **P0 seyri görünümü:** web arayüzünde hedef başına P0 gelişimi
   (eski → yeni) — danışmanın müşteri paketindeki iyileşmeyi göstermesi için.
 
-## v4 sertleştirme
+## Web uygulaması (MVP)
+
+`python webapp.py` — kayıt/giriş, organizasyon bazlı veri ayrımı, proje
+yönetimi, zip/çoklu dosya yükleme, arka planda denetim koşumu, bulgu
+filtreleme, rapor indirme. Yalnız stdlib (SQLite, PBKDF2, oturumlar);
+denetim motoru CLI ile aynı.
+
+- **Kimlik:** kayıt = organizasyon + sahip kullanıcı; PBKDF2-SHA256
+  parola, sunucu tarafı oturum (HttpOnly, SameSite=Strict), giriş hız
+  sınırı (IP başına 5 hata → 5 dk kilit), POST Origin kontrolü.
+- **Güvenli yükleme:** zip-slip reddi, sembolik bağlantı reddi, dosya
+  50 MB / toplam 200 MB / 2000 üye sınırları, gövde sınırı 150 MB.
+- **Gizlilik:** raporlarda sunucu dosya yolu yerine paket görüntü adı
+  (`target_label`); web koşumlarında LLM özeti kapalı (müşteri verisi
+  dış servise gitmez — şablon özeti kullanılır).
+- **Bulgu görünümü:** öncelik/kontrol/önem/metin filtreleri (istemci
+  tarafı, findings.jsonl üzerinden); koşumlar arası karşılaştırma
+  (önceki koşum seçilerek).
+- **Lisanslamaya hazır:** organizations.plan alanı (varsayılan
+  'pilot'); ödeme akışı bilinçli olarak yok.
+- Veriler `data/` altında (gitignore): SQLite + org bazlı paket/koşum
+  klasörleri. Yalnız 127.0.0.1'e bağlanır — genel erişim (HTTPS, ters
+  vekil, yedekleme) pilot öncesi ayrı karardır.
+
+## v4 sertleştirme (CLI/rapor katmanı)
 
 - **Durum semantiği:** her check ortalama tabloda beş durumla gösterilir —
   ✅ geçti (bulgu yok), ⚠️ uyarı (yalnız uyarı/bilgi), ❌ bulgu (hata var),
@@ -130,8 +155,8 @@ bir check çökerse koşum devam eder; hedef pakete asla yazılmaz (koşum
 ## Testler
 
 ```bash
-python -m unittest discover -s tests -v    # 68 test
-python tools/evaluate.py                   # ground-truth P/R/F1 (5 paket)
+python -m unittest discover -s tests -v    # 90 test
+python tools/evaluate.py                   # ground-truth P/R/F1
 ```
 
 Kapsam: A1 birim (bilinen-doğru/hatalı fixture), A2 tekrarlanabilirlik,
@@ -142,7 +167,18 @@ hedefe yazılmama kanıtı), ReqIF kapanışı ve uçtan uca, karşılaştırma
 farkları, CI çıkış kodu, marka etiketi; v4: durum semantiği (warn/skipped),
 taslak-C5 otomatik ekleme, bağımlılık guard'ları, DTD/boyut/csv
 sertleştirmesi, maskeleme, kilitli dosya toleransı, değerlendirme
-altyapısı birim testleri, `--version`, taslak uç noktası.
+altyapısı birim testleri, `--version`, taslak uç noktası; Web MVP:
+multipart ayrıştırıcı (ikili içerik), kimlik doğrulama (PBKDF2, oturum
+süresi), zip-slip/sembolik bağ/boyut saldırıları, HTTP uçtan uca akış
+(kayıt → proje → yükleme → koşum → rapor/indirme), org veri ayrımı (404),
+hız sınırı (429), Origin kontrolü (403), CSP başlıkları, karşılaştırmalı
+koşum, hata durumu.
+
+**Doğruluk iddiası (dürüst kapsam):** `tools/evaluate.py` F1'i yalnız
+seeder/belge kaynaklı **bağımsız** kusur listeli paketlerde ölçer
+(defects_only; bilgi amaçlı bulgular sayılmaz); Blueprint GT'si yalnız
+regresyon göstergesidir. Ölçüm yapay (seeded) paketler üzerindedir;
+gerçek müşteri paketlerinde doğruluk henüz ölçülmemiştir.
 
 ## Kanıt / Teslim (D18)
 

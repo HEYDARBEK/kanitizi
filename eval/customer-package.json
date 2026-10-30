@@ -1,13 +1,16 @@
 {
   "package": "demo/customer-package",
   "preset": "iso26262",
-  "description": "Bilinçli boşluklu müşteri demosu (vitrin paketi). 6 bilinçli kusur: eksik REQ kapanışı (3), boş evidence, kırık link, dangling TEST-999, SRS metadata, id şeması bilgisi.",
+  "defects_only": true,
+  "source_of_truth": "BAĞIMSIZ KAYNAK: demo/build_package.py kusur tohumlama kodu + README.md 'Bilinçli boşluklar' bölümü. Eşleştirme dizgeleri kusurun özellikleridir (id / dosya adı), aracın ileti sözdizimi değil.",
+  "description": "Bilinçli boşluklu müşteri demosu. 5 tohumlanmış kusur sınıfı (kapanış eksikliği tek bulguda 3 id'i birleştirir).",
   "expected": [
-    {"check_id": "C5", "contains": "3 REQ maddesi registry'de girdisiz: REQ-004, REQ-005, REQ-006", "why": "bilinçli: registry'ye hiç eklenmemiş 3 gereksinim"},
-    {"check_id": "C5", "contains": "REQ-003.evidence boş", "why": "bilinçli: boş evidence alanı"},
-    {"check_id": "C4", "contains": "eski-matris.csv", "why": "bilinçli: README'de kırık yerel link"},
-    {"check_id": "C6", "contains": "TEST-999", "why": "bilinçli: registry'de dangling id"},
-    {"check_id": "C5", "contains": "Algılanan id şemaları", "why": "kasıtlı bilgi çıktısı: ofis paketinde id şeması özeti"},
-    {"check_id": "C7", "contains": "SRS.docx", "why": "bilinçli: SRS.docx başlığında Status yok"}
+    {"check_id": "C5", "contains": "REQ-004", "why": "seeder: REQ-004/005/006 matriste yok"},
+    {"check_id": "C5", "contains": "REQ-005", "why": "seeder: REQ-004/005/006 matriste yok"},
+    {"check_id": "C5", "contains": "REQ-006", "why": "seeder: REQ-004/005/006 matriste yok"},
+    {"check_id": "C5", "contains": "REQ-003.evidence", "why": "seeder: REQ-003 kanıt hücresi boş"},
+    {"check_id": "C4", "contains": "eski-matris.csv", "why": "seeder: README'de kırık link"},
+    {"check_id": "C6", "contains": "TEST-999", "why": "seeder: sarkık referans"},
+    {"check_id": "C7", "contains": "SRS.docx", "why": "seeder: SRS'te Status yok"}
   ]
 }

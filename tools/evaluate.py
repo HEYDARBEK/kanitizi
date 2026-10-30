@@ -74,6 +74,7 @@ def main(argv=None) -> int:
     gts = load_ground_truths(gt_paths)
 
     results = []
+    reg_results = []
     failed = []
     for gt in gts:
         pkg = (REPO_ROOT / gt["package"]).resolve()
@@ -86,10 +87,13 @@ def main(argv=None) -> int:
                             preset_name=gt.get("preset", "generic"))
         res = evaluate_findings(run["findings"], gt["expected"],
                                 package=gt["package"],
-                                ground_truth=gt["_gt_path"])
-        results.append(res)
+                                ground_truth=gt["_gt_path"],
+                                defects_only=gt.get("defects_only", False))
+        bucket = reg_results if gt.get("regression") else results
+        bucket.append(res)
+        kind = "REGRESYON " if gt.get("regression") else "DOĞRULUK  "
         flag = "✅" if res.f1 >= args.min_f1 else "❌"
-        print(f"{flag} {gt['package']:48s} P={res.precision:.2f} "
+        print(f"{flag} [{kind}] {gt['package']:48s} P={res.precision:.2f} "
               f"R={res.recall:.2f} F1={res.f1:.2f} "
               f"(TP={res.tp} FP={res.fp} FN={res.fn})")
         for m in res.missed:
@@ -99,14 +103,20 @@ def main(argv=None) -> int:
         if res.f1 < args.min_f1:
             failed.append(gt["package"])
 
-    if not results:
+    if not results and not reg_results:
         print("Değerlendirilebilir paket kalmadı", file=sys.stderr)
         return 2
     report = {
         "min_f1": args.min_f1,
-        "packages": len(results),
+        "packages": len(results) + len(reg_results),
         "failed": failed,
-        "results": [r.to_dict() for r in results],
+        "accuracy_note": ("Doğruluk F1'i yalnız seeder/belge kaynaklı bağımsız "
+                          "kusur listeli GT'lerden hesaplanır (defects_only); "
+                          "regression:true dosyalar doğruluk iddiasına girmez."),
+        "accuracy": {"packages": len(results),
+                     "results": [r.to_dict() for r in results]},
+        "regression": {"packages": len(reg_results),
+                       "results": [r.to_dict() for r in reg_results]},
     }
     rp = Path(args.report)
     rp.parent.mkdir(parents=True, exist_ok=True)

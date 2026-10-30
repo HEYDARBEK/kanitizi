@@ -1,0 +1,314 @@
+"""HTML şablonları — sunucu tarafı üretilir, tüm dış veri kaçışlanır."""
+
+from __future__ import annotations
+
+import html
+import json
+from datetime import datetime, timezone
+
+e = html.escape
+
+_VERDICT_BADGE = {"HOLD": "badge-hold", "OK": "badge-ok"}
+_STATUS_BADGE = {"queued": "badge-muted", "running": "badge-run",
+                 "done": "badge-ok", "error": "badge-hold"}
+
+
+def page(title: str, body: str, user: dict | None = None,
+         flash: str = "", flash_kind: str = "error") -> bytes:
+    nav = ""
+    if user:
+        nav = f"""
+<nav class="topnav">
+  <a class="brand" href="/projects">Kanıtİzi</a>
+  <div class="nav-right">
+    <span class="nav-org" title="Organizasyon">{e(user['org_name'])}
+      <small>· {e(user.get('org_plan', 'pilot'))}</small></span>
+    <span class="nav-user">{e(user['email'])}</span>
+    <form method="post" action="/logout" class="inline">
+      <button class="btn btn-ghost btn-sm" type="submit">Çıkış</button>
+    </form>
+  </div>
+</nav>"""
+    flash_html = (f'<div class="flash flash-{e(flash_kind)}">{e(flash)}</div>'
+                  if flash else "")
+    return f"""<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{e(title)} · Kanıtİzi</title>
+<link rel="stylesheet" href="/static/style.css">
+</head><body>
+{nav}
+{flash_html}
+<main class="container">
+{body}
+</main>
+<footer class="footer">Kanıtİzi — kanıtlı izlenebilirlik denetçisi ·
+denetimler salt-okunur · raporlar Verified/Observed iddia seviyeleriyle</footer>
+<script src="/static/app.js"></script>
+</body></html>""".encode("utf-8")
+
+
+def login_page(error: str = "", email: str = "") -> bytes:
+    return page("Giriş", f"""
+<div class="card card-narrow">
+<h1>Giriş</h1>
+<form method="post" action="/login">
+  <label>E-posta<input type="email" name="email" required
+    value="{e(email)}" autofocus></label>
+  <label>Parola<input type="password" name="password" required></label>
+  <button class="btn btn-primary" type="submit">Giriş yap</button>
+</form>
+<p class="muted">Hesabınız yok mu? <a href="/register">Kayıt olun</a></p>
+</div>""", flash=error)
+
+
+def register_page(error: str = "", form: dict | None = None) -> bytes:
+    f = form or {}
+    return page("Kayıt", f"""
+<div class="card card-narrow">
+<h1>Kayıt</h1>
+<p class="muted">Kayıt, bir organizasyon (danışmanlık/şirket) ve onun
+sahip kullanıcısını oluşturur. Verileriniz organizasyonunuza ayrılır.</p>
+<form method="post" action="/register">
+  <label>Organizasyon adı<input type="text" name="org" required maxlength="120"
+    value="{e(f.get('org', ''))}"></label>
+  <label>E-posta<input type="email" name="email" required maxlength="120"
+    value="{e(f.get('email', ''))}"></label>
+  <label>Parola <small>(en az 8 karakter)</small>
+    <input type="password" name="password" required minlength="8"></label>
+  <label>Raporlarda görünecek firma adı <small>(white-label, opsiyonel)</small>
+    <input type="text" name="brand" maxlength="80"
+      value="{e(f.get('brand', ''))}"
+      placeholder="ÖR: ACME Kalite Danışmanlık"></label>
+  <button class="btn btn-primary" type="submit">Hesap oluştur</button>
+</form>
+<p class="muted">Zaten hesabınız var mı? <a href="/login">Giriş yapın</a></p>
+</div>""", flash=error)
+
+
+def projects_page(user: dict, projects: list[dict],
+                  flash: str = "") -> bytes:
+    rows = "".join(f"""
+<tr>
+  <td><a class="proj-link" href="/projects/{p['id']}">{e(p['name'])}</a>
+      <div class="muted small">{e(p['description'][:120])}</div></td>
+  <td><span class="badge badge-muted">{e(p['preset'])}</span></td>
+  <td class="muted">{e((p['created_at'] or '')[:10])}</td>
+</tr>""" for p in projects)
+    empty = ('<p class="muted">Henüz projeniz yok. İlk projenizi oluşturun.</p>'
+             if not projects else "")
+    return page("Projeler", f"""
+<div class="page-head">
+  <h1>Projeler</h1>
+</div>
+<div class="grid-2">
+  <div class="card">
+    <h2>Yeni proje</h2>
+    <form method="post" action="/projects">
+      <label>Proje adı<input type="text" name="name" required
+        maxlength="120" placeholder="ÖR: Müşteri A — SRS denetimi"></label>
+      <label>Açıklama <small>(opsiyonel)</small>
+        <input type="text" name="description" maxlength="300"></label>
+      <label>Varsayılan ön ayar
+        <select name="preset">{_preset_options(default='generic')}</select>
+      </label>
+      <button class="btn btn-primary" type="submit">Proje oluştur</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Projeleriniz ({len(projects)})</h2>
+    {empty}
+    <table class="tbl">{rows}</table>
+  </div>
+</div>""", user=user, flash=flash)
+
+
+def _preset_options(default: str = "generic",
+                    selected: str | None = None) -> str:
+    from kanitizi.presets import available
+    cur = selected if selected is not None else default
+    return "".join(
+        f'<option value="{e(p)}"{" selected" if p == cur else ""}>{e(p)}</option>'
+        for p in available())
+
+
+def project_page(user: dict, project: dict, packages: list[dict],
+                 runs: list[dict], error: str = "") -> bytes:
+    pid = project["id"]
+    pkg_rows = "".join(f"""
+<tr>
+  <td><b>{e(p['display_name'])}</b></td>
+  <td>{p['file_count']} dosya</td>
+  <td class="muted">{p['size_bytes'] / 1024:.0f} KB</td>
+  <td class="muted">{e((p['created_at'] or '')[:16].replace('T', ' '))}</td>
+</tr>""" for p in packages)
+    pkg_opts = "".join(
+        f'<option value="{e(p["id"])}">{e(p["display_name"])}'
+        f' ({p["file_count"]} dosya)</option>' for p in packages)
+    run_rows = "".join(_run_row(r) for r in runs)
+    empty_runs = ('<p class="muted">Henüz denetim koşulmadı.</p>'
+                  if not runs else "")
+    no_pkg = ('<p class="warn">Önce bir doküman paketi yükleyin.</p>'
+              if not packages else "")
+    return page(project["name"], f"""
+<div class="page-head">
+  <h1>{e(project['name'])}</h1>
+  <a class="btn btn-ghost" href="/projects">← Projeler</a>
+</div>
+<div class="grid-2">
+  <div class="card">
+    <h2>Doküman paketi yükle</h2>
+    <p class="muted small">Bir <b>.zip</b> yükleyin (klasörün tamamı) veya
+    birden çok dosya seçin. Yüklenen paket salt-okunur denetlenir;
+    üzerinde değişiklik yapılmaz.</p>
+    <form method="post" action="/projects/{pid}/packages"
+      enctype="multipart/form-data">
+      <label>Dosya(lar)<input type="file" name="files" multiple required
+        accept=".zip,.md,.txt,.yaml,.yml,.json,.csv,.docx,.xlsx,.reqif"></label>
+      <button class="btn btn-primary" type="submit">Yükle</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Yeni denetim</h2>
+    {no_pkg}
+    <form method="post" action="/projects/{pid}/runs">
+      <label>Paket<select name="package" required>{pkg_opts}</select></label>
+      <label>Ön ayar<select name="preset">{_preset_options(
+        default=project['preset'])}</select></label>
+      <label>Önceki koşumla karşılaştır <small>(opsiyonel)</small>
+        <select name="compare"><option value="">— yok —</option>
+        {"".join(f'<option value="{e(r["engine_run_id"])}">'
+                 f'{e((r["queued_at"] or "")[:16].replace("T", " "))} · '
+                 f'{e(r.get("package_name", ""))} · {e(r.get("verdict") or r["status"])}</option>'
+                 for r in runs if r["engine_run_id"])}</select></label>
+      <label>Hazırlayan (white-label)
+        <input type="text" name="brand" maxlength="80"
+          value="{e(user.get('org_brand', ''))}"></label>
+      <button class="btn btn-primary" type="submit"
+        {'disabled' if not packages else ''}>Denetimi başlat</button>
+    </form>
+    <p class="muted small">LLM özeti kapalıdır: bulgu verileriniz dış
+    servise gönderilmez. Yönetici özeti şablondan üretilir.</p>
+  </div>
+</div>
+<div class="card">
+  <h2>Paketler ({len(packages)})</h2>
+  {f'<table class="tbl"><tr><th>Paket</th><th>İçerik</th><th>Boyut</th><th>Yüklenme</th></tr>{pkg_rows}</table>' if packages else '<p class="muted">Paket yok.</p>'}
+</div>
+<div class="card">
+  <h2>Denetim geçmişi ({len(runs)})</h2>
+  {empty_runs}
+  <table class="tbl">
+  <tr><th>Koşum</th><th>Paket</th><th>Ön ayar</th><th>Durum</th>
+  <th>Karar</th><th>Bulgu</th><th>Zaman</th></tr>
+  {run_rows}</table>
+</div>""", user=user, flash=error)
+
+
+def _run_row(r: dict) -> str:
+    verdict = r.get("verdict")
+    vb = (f'<span class="badge {_VERDICT_BADGE.get(verdict, "badge-muted")}">'
+          f'{e(verdict or "")}</span>' if verdict else "")
+    st = (f'<span class="badge '
+          f'{_STATUS_BADGE.get(r["status"], "badge-muted")}">'
+          f'{e(r["status"])}</span>')
+    prio = r.get("findings_by_priority") or "{}"
+    try:
+        prio = json.loads(prio) if isinstance(prio, str) else prio
+    except ValueError:
+        prio = {}
+    dist = ", ".join(f"{k}:{v}" for k, v in sorted(prio.items()))
+    link = (f'<a href="/runs/{e(r["id"])}">{e(r["id"][:8])}…</a>'
+            if r["status"] == "done" else e(r["id"][:8]) + "…")
+    return f"""<tr>
+<td>{link}</td><td>{e(r.get('package_name', ''))}</td>
+<td><span class="badge badge-muted">{e(r['preset'])}</span></td>
+<td>{st}</td><td>{vb}</td>
+<td>{r.get('findings_total') if r.get('findings_total') is not None else '—'}
+  <small class="muted">{e(dist)}</small></td>
+<td class="muted small">{e((r.get('queued_at') or '')[:16].replace('T', ' '))}</td>
+</tr>"""
+
+
+def run_page(user: dict, run: dict) -> bytes:
+    rid = run["id"]
+    if run["status"] in ("queued", "running"):
+        return page("Denetim sürüyor", f"""
+<div class="card">
+  <h1>Denetim sürüyor <span class="spinner"></span></h1>
+  <p id="run-status" data-run="{e(rid)}">Paket denetleniyor…</p>
+  <p class="muted">Bu sayfa otomatik güncellenir; kapatmayabilirsiniz.</p>
+  <p><a class="btn btn-ghost" href="/projects/{e(run['project_id'])}">← Projeye dön</a></p>
+</div>""", user=user)
+    if run["status"] == "error":
+        return page("Koşum hatası", f"""
+<div class="card">
+  <h1>Koşum hatası</h1>
+  <p class="warn">{e(run.get('error') or 'bilinmeyen hata')}</p>
+  <p><a class="btn btn-ghost" href="/projects/{e(run['project_id'])}">← Projeye dön</a></p>
+</div>""", user=user)
+    # done
+    verdict = run.get("verdict") or ""
+    vb = (f'<span class="badge {_VERDICT_BADGE.get(verdict, "badge-muted")}">'
+          f'KAPI KARARI: {e(verdict)}</span>')
+    prio = run.get("findings_by_priority") or "{}"
+    try:
+        prio = json.loads(prio) if isinstance(prio, str) else prio
+    except ValueError:
+        prio = {}
+    dist = " · ".join(f"{k}: {v}" for k, v in sorted(prio.items())) or "bulgu yok"
+    return page("Koşum " + rid[:8], f"""
+<div class="page-head">
+  <h1>Denetim sonucu <small class="muted">({e(run.get('package_name', ''))})</small></h1>
+  <a class="btn btn-ghost" href="/projects/{e(run['project_id'])}">← Projeye dön</a>
+</div>
+<div class="card">
+  <div class="run-meta">
+    {vb}
+    <span class="stat">{run.get('findings_total', 0)} bulgu</span>
+    <span class="stat muted">{e(dist)}</span>
+    <span class="stat muted">ön ayar: {e(run['preset'])}</span>
+    <span class="stat muted">{e((run.get('finished_at') or '')[:19].replace('T', ' '))}</span>
+  </div>
+  <div class="downloads">
+    <a class="btn btn-sm" href="/runs/{e(rid)}/files/report.html">📄 Rapor (HTML)</a>
+    <a class="btn btn-sm" href="/runs/{e(rid)}/files/report.md">📝 Rapor (Markdown)</a>
+    <a class="btn btn-sm" href="/runs/{e(rid)}/files/findings.jsonl">🔢 Bulgular (JSONL)</a>
+    <a class="btn btn-sm" href="/runs/{e(rid)}/files/run_manifest.json">🗃️ Manifest</a>
+    <a class="btn btn-sm" href="/runs/{e(rid)}/files/registry-draft.yaml">📋 Kayıt taslağı (T1)</a>
+    <a class="btn btn-sm" href="/runs/{e(rid)}/archive.zip">⬇️ Tümü (ZIP)</a>
+  </div>
+</div>
+<div class="tabs">
+  <button class="tab active" data-tab="findings">Bulgular</button>
+  <button class="tab" data-tab="report">Tam rapor</button>
+</div>
+<div id="tab-findings" class="card tab-panel">
+  <div class="filters">
+    <select id="f-priority">
+      <option value="">Tüm öncelikler</option>
+      <option>P0</option><option>P1</option><option>P2</option><option>P3</option>
+    </select>
+    <select id="f-check"><option value="">Tüm kontroller</option></select>
+    <select id="f-severity">
+      <option value="">Tüm önemler</option>
+      <option>error</option><option>warning</option><option>info</option>
+    </select>
+    <input id="f-search" type="search" placeholder="Metin ara…">
+    <span id="f-count" class="muted small"></span>
+  </div>
+  <div id="findings-table" data-run="{e(rid)}"></div>
+</div>
+<div id="tab-report" class="tab-panel" hidden>
+  <iframe class="report-frame" src="/runs/{e(rid)}/files/report.html"
+    title="Denetim raporu"></iframe>
+</div>""", user=user)
+
+
+def error_page(user: dict | None, code: int, message: str) -> bytes:
+    return page(f"Hata {code}", f"""
+<div class="card card-narrow">
+<h1>{code}</h1>
+<p>{e(message)}</p>
+<p><a class="btn btn-ghost" href="/">Ana sayfa</a></p>
+</div>""", user=user)

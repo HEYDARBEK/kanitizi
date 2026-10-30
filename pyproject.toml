@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kanitizi"
-version = "3.1.0"
+version = "4.0.0"
 description = "Kanıtlı izlenebilirlik denetçisi — salt-okunur gereksinim paketi denetimi (ISO 26262 / IEC 62304 / DO-178C ön ayarları)"
 readme = "README.md"
 requires-python = ">=3.10"

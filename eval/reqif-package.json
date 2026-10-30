@@ -1,9 +1,12 @@
 {
   "package": "demo/reqif-package",
   "preset": "generic",
-  "description": "DOORS/Jama senaryosu: .reqif ithalatı. 2 kusur: eksik REQ kapanışı (2) ve dangling id'ler.",
+  "defects_only": true,
+  "source_of_truth": "BAĞIMSIZ KAYNAK: demo/build_package.py kusur tohumlama kodu (reqif bölümü).",
+  "description": "DOORS/Jama senaryosu: .reqif ithalatı. 3 tohumlanmış kusur.",
   "expected": [
-    {"check_id": "C5", "contains": "2 REQ maddesi registry'de girdisiz: REQ-102, REQ-103", "why": "bilinçli: reqif'te olup registry'de olmayan gereksinimler"},
-    {"check_id": "C6", "contains": "DES-201", "why": "bilinçli: registry'de tanımlı ama reqif'te geçmeyen id'ler"}
+    {"check_id": "C5", "contains": "REQ-102", "why": "seeder: reqif'te olup registry'de olmayan gereksinim"},
+    {"check_id": "C5", "contains": "REQ-103", "why": "seeder: reqif'te olup registry'de olmayan gereksinim"},
+    {"check_id": "C6", "contains": "DES-201", "why": "seeder: registry'de tanımlı ama reqif'te geçmeyen id"}
   ]
 }

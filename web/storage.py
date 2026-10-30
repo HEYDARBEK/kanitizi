@@ -1,0 +1,138 @@
+"""Paket deposu — yükleme alma ve güvenli zip açma.
+
+Tehdit modeli: yüklenen içerik GÜVENSİZDİR.
+  - zip-slip: üye adlarında mutlak yol, sürücü harfi, '..' reddedilir
+  - sembolik bağlantı üyeleri reddedilir
+  - boyut sınırları: dosya başına 50 MB, toplam 200 MB, 2000 üye
+  - dosya adları dezenfekte edilir (yalnız basename; kontrol karakterleri
+    ve gizli dosya adları reddedilir, uzunluk ≤ 120)
+Depo düzeni: <data>/orgs/<org>/projects/<proje>/packages/<paket-id>/...
+"""
+
+from __future__ import annotations
+
+import io
+import zipfile
+from pathlib import Path, PurePosixPath
+
+from .db import new_id
+
+MAX_FILE_BYTES = 50 * 1024 * 1024
+MAX_TOTAL_BYTES = 200 * 1024 * 1024
+MAX_MEMBERS = 2000
+MAX_NAME_LEN = 120
+
+
+class StorageError(ValueError):
+    pass
+
+
+def sanitize_name(filename: str) -> str:
+    """Yüklenen dosya adından yalnız güvenli basename üretir."""
+    name = (filename or "").replace("\\", "/").split("/")[-1].strip()
+    if not name or name in (".", ".."):
+        raise StorageError(f"Geçersiz dosya adı: {filename!r}")
+    if name.startswith(".") or len(name) > MAX_NAME_LEN:
+        raise StorageError(f"Geçersiz dosya adı: {filename!r}")
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in name):
+        raise StorageError(f"Geçersiz dosya adı: {filename!r}")
+    return name
+
+
+def _safe_member(name: str) -> PurePosixPath:
+    """Zip üye adını doğrular; geçersizse StorageError fırlatır."""
+    if "\\" in name or "\x00" in name:
+        raise StorageError(f"Şüpheli zip üye adı: {name!r}")
+    p = PurePosixPath(name)
+    if p.is_absolute() or name.startswith("/") or ":" in name:
+        raise StorageError(f"Mutlak yol içeren zip üyesi: {name!r}")
+    parts = [part for part in p.parts if part not in (".",)]
+    if not parts or any(part == ".." for part in parts):
+        raise StorageError(f"Yol geçişi denemesi (zip-slip): {name!r}")
+    return PurePosixPath(*parts)
+
+
+def _is_symlink(info: zipfile.ZipInfo) -> bool:
+    mode = (info.external_attr >> 16) & 0o170000
+    return mode == 0o120000
+
+
+def package_dir(data_root: Path, org_id: str, project_id: str,
+                package_id: str) -> Path:
+    return Path(data_root) / "orgs" / org_id / "projects" / project_id \
+        / "packages" / package_id
+
+
+def runs_dir(data_root: Path, org_id: str, project_id: str) -> Path:
+    return Path(data_root) / "orgs" / org_id / "projects" / project_id / "runs"
+
+
+def save_upload(data_root: Path, org_id: str, project_id: str,
+                files: list[tuple[str, str, bytes]]) -> dict:
+    """Yüklenen dosyaları paket olarak kaydeder; paket metadata döner.
+
+    files: (alan_adı, dosya_adı, içerik) listesi. .zip dosyaları güvenli
+    biçimde açılır; diğerleri olduğu gibi yazılır.
+    """
+    if not files:
+        raise StorageError("Dosya seçilmedi.")
+    package_id = new_id()
+    root = package_dir(data_root, org_id, project_id, package_id)
+    root.mkdir(parents=True, exist_ok=True)
+
+    total = 0
+    count = 0
+    display = ""
+    for _field, filename, content in files:
+        safe = sanitize_name(filename)
+        if not display:
+            display = safe
+        if len(content) > MAX_FILE_BYTES:
+            raise StorageError(
+                f"{safe} çok büyük (>{MAX_FILE_BYTES // (1024*1024)} MB)")
+        total += len(content)
+        if total > MAX_TOTAL_BYTES:
+            raise StorageError("Paket toplam boyut sınırını aşıyor "
+                               f"(>{MAX_TOTAL_BYTES // (1024*1024)} MB)")
+        if safe.lower().endswith(".zip"):
+            n, sz, name = _extract_zip(io.BytesIO(content), root)
+            count += n
+            total += sz
+            if name and not display:
+                display = name
+        else:
+            (root / safe).write_bytes(content)
+            count += 1
+    return {
+        "id": package_id, "display_name": display, "storage_path": str(root),
+        "file_count": count, "size_bytes": total,
+    }
+
+
+def _extract_zip(buf: io.BytesIO, root: Path) -> tuple[int, int, str]:
+    """Zip'i root altına güvenle açar: (üye sayısı, toplam bayt, kök adı)."""
+    count = 0
+    total = 0
+    top_name = ""
+    with zipfile.ZipFile(buf) as zf:
+        infos = [i for i in zf.infolist() if not i.is_dir()]
+        if len(infos) > MAX_MEMBERS:
+            raise StorageError(f"Zip çok fazla üye içeriyor (>{MAX_MEMBERS})")
+        for info in infos:
+            if _is_symlink(info):
+                raise StorageError(
+                    f"Sembolik bağlantı üyesi reddedildi: {info.filename!r}")
+            rel = _safe_member(info.filename)
+            if info.file_size > MAX_FILE_BYTES:
+                raise StorageError(
+                    f"Zip üyesi çok büyük: {info.filename!r}")
+            total += info.file_size
+            if total > MAX_TOTAL_BYTES:
+                raise StorageError("Zip açılmış toplam boyut sınırını aşıyor")
+            dest = root / Path(*rel.parts)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(zf.read(info.filename))
+            count += 1
+            if not top_name:
+                top_name = rel.parts[0] if len(rel.parts) > 1 else ""
+    return count, total, top_name

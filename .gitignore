@@ -10,3 +10,6 @@ output/
 # Yerel denemeler
 *.tmp
 *.bak
+
+# Web uygulaması verileri (veritabanı + yüklenen paketler + koşumlar)
+data/

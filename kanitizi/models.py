@@ -88,6 +88,7 @@ class RunManifest:
     known_limitations: List[str]
     claim_levels_note: str
     preset: str = "generic"  # denetim ön ayarı (D18: politika tanımlayıcısı)
+    target_label: Optional[str] = None  # görüntü adı (SaaS: sunucu yolunu gizler)
     registry_draft: Optional[dict] = None   # v2: taslak üretildiyse özeti
     comparison: Optional[dict] = None       # v2: önceki koşumla fark
     brand: str = ""                         # v3: white-label etiketi

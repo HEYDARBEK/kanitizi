@@ -52,9 +52,22 @@ class EvalResult:
 
 
 def evaluate_findings(findings: Iterable, expected: list[dict],
-                      package: str = "", ground_truth: str = "") -> EvalResult:
-    """Bulgu listesini (Finding veya to_dict() sözlüğü) beklentilerle eşleştirir."""
+                      package: str = "", ground_truth: str = "",
+                      defects_only: bool = False) -> EvalResult:
+    """Bulgu listesini (Finding veya to_dict() sözlüğü) beklentilerle eşleştirir.
+
+    defects_only=True: severity=='info' bulgular eşleştirmeye girmez —
+    bilgi amaçlı çıktılar (ör. id şeması özeti) kusur değildir; doğruluk
+    ölçümü yalnız hata/uyarı bulguları üzerinden yapılır.
+    """
     findings = list(findings)
+
+    def _sev(f) -> str:
+        return (f.severity if hasattr(f, "severity")
+                else str(f.get("severity", "")))
+
+    if defects_only:
+        findings = [f for f in findings if _sev(f) != "info"]
     res = EvalResult(package=package, ground_truth=ground_truth)
 
     def _msg(f) -> str:
@@ -63,16 +76,17 @@ def evaluate_findings(findings: Iterable, expected: list[dict],
     def _cid(f) -> str:
         return f.check_id if hasattr(f, "check_id") else str(f.get("check_id", ""))
 
-    used_expected: set[int] = set()
-    matched_findings: set[int] = set()
-    for i, f in enumerate(findings):
-        for j, exp in enumerate(expected):
-            if j in used_expected:
-                continue
+    used_expected: set[int] = set()       # doyurulan beklentiler
+    matched_findings: set[int] = set()    # en az bir beklentiyi doyuran bulgular
+    for j, exp in enumerate(expected):
+        for i, f in enumerate(findings):
             if _cid(f) == exp.get("check_id") and \
                     str(exp.get("contains", "")) in _msg(f):
-                used_expected.add(j)
+                # bir bulgu BİRDEN ÇOK beklentiyi doyurabilir (C5 eksik
+                # kapanışı gibi gruplu bulgular); bir beklenti tek bulguyla
+                # doyurulur.
                 matched_findings.add(i)
+                used_expected.add(j)
                 break
 
     res.tp = len(matched_findings)

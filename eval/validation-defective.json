@@ -1,14 +1,15 @@
 {
   "package": "validation_scenarios/02_controlled_defective",
   "preset": "generic",
-  "description": "Kontrollü kusurlu senaryo (validation_scenarios/ground_truth.md ile uyumlu).",
+  "defects_only": true,
+  "source_of_truth": "BAĞIMSIZ KAYNAK: validation_scenarios/build_scenarios.py kusur tohumlama kodu + validation_scenarios/ground_truth.md (koşumdan ÖNCE yazılmış kusur listesi).",
+  "description": "Kontrollü kusurlu senaryo. 6 tohumlanmış kusur.",
   "expected": [
-    {"check_id": "C5", "contains": "1 REQ maddesi registry'de girdisiz: REQ-102", "why": "bilinçli: REQ-102 registry'de yok"},
-    {"check_id": "C5", "contains": "REQ-101.evidence boş", "why": "bilinçli: boş evidence"},
-    {"check_id": "C4", "contains": "missing/SRS.docx", "why": "bilinçli: kırık link"},
-    {"check_id": "C6", "contains": "TEST-999", "why": "bilinçli: dangling id"},
-    {"check_id": "C5", "contains": "Algılanan id şemaları", "why": "kasıtlı bilgi çıktısı"},
-    {"check_id": "C7", "contains": "Status beyanı yok: README.md", "why": "bilinçli: README'de Status yok"},
-    {"check_id": "C7", "contains": "Status beyanı yok: SRS.docx", "why": "bilinçli: SRS.docx'ta Status yok"}
+    {"check_id": "C5", "contains": "REQ-102", "why": "ground_truth.md: REQ-102 registry'de yok"},
+    {"check_id": "C5", "contains": "REQ-101.evidence", "why": "ground_truth.md: REQ-101 evidence boş"},
+    {"check_id": "C4", "contains": "missing/SRS.docx", "why": "ground_truth.md: README'de kırık link"},
+    {"check_id": "C6", "contains": "TEST-999", "why": "ground_truth.md: sarkık referans"},
+    {"check_id": "C7", "contains": "README.md", "why": "ground_truth.md: README'de Status yok"},
+    {"check_id": "C7", "contains": "SRS.docx", "why": "ground_truth.md: SRS.docx'ta Status yok"}
   ]
 }
