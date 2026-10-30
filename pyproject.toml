@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kanitizi"
+version = "3.1.0"
+description = "Kanıtlı izlenebilirlik denetçisi — salt-okunur gereksinim paketi denetimi (ISO 26262 / IEC 62304 / DO-178C ön ayarları)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary" }
+dependencies = [
+    "PyYAML>=6.0",
+    "jsonschema>=4.18",
+]
+
+[project.scripts]
+kanitizi = "kanitizi.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["kanitizi*"]
+
+[tool.setuptools.package-data]
+kanitizi = ["presets/*.yaml"]

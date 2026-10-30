@@ -1,5 +1,30 @@
 # Kanıtİzi Değişim Günlüğü
 
+## 3.1.0 (2026-10-30)
+
+**v4 sertleştirme** — dış incelemeden gelen maddeler + genel gözden geçirme:
+
+- Bağımlılık dürüstlüğü: requirements.txt + pyproject.toml (PyYAML,
+  jsonschema); eksik paket → kurulum talimatlı bulgu, çökme yok
+  (kanitizi/_deps.py). README'deki "sıfır pip" iddiası düzeltildi.
+- Durum semantiği: pass/warn/fail/error/skipped — seçilmeyen check'ler
+  raporda "atlandı" olarak görünür; raporlarda gösterge eklendi.
+- --draft-registry, C5 seçilmemişse C5'i otomatik ekler (rapor ve taslak
+  tutarlılığı; manifest + raporda belirtilir).
+- Değerlendirme altyapısı: kanitizi/evalharness.py + tools/evaluate.py +
+  eval/*.json ground truth — precision/recall/F1, CI eşiği --min-f1.
+- Ayrıştırma güvenliği: DTD/ENTITY reddi (XML bombası), 100 MB dosya /
+  200 MB zip üyesi sınırları, csv.Error yakalama; kilitli/bozuk kaynak
+  dosyalar C1 bulgusuna dönüşer (sessiz başarısızlık yok).
+- Maskeleme: bulgu metin/kanıtındaki parola/token/anahtar değerleri
+  ***REDACTED*** (deterministik, A2 korunur).
+- Windows dayanıklılığı: kilitli dosyada hash yeniden deneme + deterministik
+  işaretleyici; test sunucusu teardown'da server_close + thread.join +
+  ignore_cleanup_errors.
+- Web: /draft/<run_id> taslak görüntüleyici, koşum tablosunda tam HTML
+  kaçışlaması, CLI --version.
+- Testler: 68 (v4 için +24). Tüm GT paketlerinde P=R=F1=1.00.
+
 ## 3.0.0 (2026-10-30)
 
 **v2 özellikleri:**

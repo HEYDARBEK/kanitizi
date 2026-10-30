@@ -1,6 +1,6 @@
 # Kanıtİzi — Kanıtlı İzlenebilirlik Denetçisi
 
-**Sürüm:** 3.0.0 · **Durum:** v3 — v2/v3 özellikleriyle uçtan uca demo edilir
+**Sürüm:** 3.1.0 · **Durum:** v4 sertleştirme ile uçtan uca demo edilir
 
 Tek-ajanlı, **salt-okunur** dokümantasyon paketi denetim aracı. "Agentic AI
 System Blueprint" mühendislik disiplininden türetilmiştir: her bulgu kanıtlı,
@@ -8,8 +8,11 @@ her iddia seviyelidir (`Verified`/`Observed`), her koşum bir D18 teslim
 manifestı üretir. Ticari yön: izlenebilirlik denetimi pazarı (ISO 26262 /
 IEC 62304 / DO-178C tabi küçük tedarikçiler ve danışmanlar) için çekirdek.
 
-**Sıfır pip bağımlılığı** — Word (.docx) ve Excel (.xlsx) okuma/yazma
-dahil her şey Python stdlib ile (zipfile + ElementTree).
+**Minimal bağımlılık** — çekirdek Python stdlib; ofis ayrıştırma
+(.docx/.xlsx/.reqif, zipfile + ElementTree) tamamen stdlib. Yalnızca iki
+hafif paket gerekir: `pip install -r requirements.txt`
+(PyYAML + jsonschema; `pyproject.toml` ile kurulabilir). Paket eksikse
+araç çökmez — ilgili check kurulum talimatı içeren bulgu üretir.
 
 ## Kullanım
 
@@ -83,6 +86,28 @@ manifest'e yazılır); **bulgu kümesi asla etkilenmez**.
 - **P0 seyri görünümü:** web arayüzünde hedef başına P0 gelişimi
   (eski → yeni) — danışmanın müşteri paketindeki iyileşmeyi göstermesi için.
 
+## v4 sertleştirme
+
+- **Durum semantiği:** her check ortalama tabloda beş durumla gösterilir —
+  ✅ geçti (bulgu yok), ⚠️ uyarı (yalnız uyarı/bilgi), ❌ bulgu (hata var),
+  💥 kontrol hatası (check çöktü, koşum sürdü), ⏭️ atlandı (bu koşumda
+  seçilmedi). Raporlarda gösterge ile açıklanır.
+- **Taslak/C5 tutarlılığı:** `--draft-registry`, C5 seçilmemişse C5'i
+  otomatik ekler — taslak daima aynı rapordaki C5 bulgularıyla tutarlıdır.
+- **Değerlendirme altyapısı:** `python tools/evaluate.py` ground truth
+  (eval/*.json) ile gerçek bulguları karşılaştırıp precision / recall / F1
+  üretir; F1 eşiğin altındaysa çıkış kodu 1 (CI eşiği: `--min-f1`).
+- **Ayrıştırma güvenliği:** DTD/varlık tanımı içeren XML reddi (XML
+  bombası koruması), dosya (100 MB) ve zip üyesi (200 MB) boyut sınırları,
+  csv hata yakalama; kilitli/bozuk dosya C1 bulgusuna dönüşür (sessiz
+  başarısızlık yok).
+- **Maskeleme:** bulgu metin/kanıt alanlarındaki parola/token/anahtar
+  değerleri `***REDACTED***` ile maskelenir (deterministik — tekrarlanabilirlik
+  bozulmaz).
+- **Dayanıklılık:** Windows kilitli dosya hash toleransı, PyYAML/jsonschema
+  eksikse kurulum talimatlı bulgu (çökme yok), `--version` bayrağı, web
+  arayüzünde `/draft/<run_id>` taslak görüntüleyici ve HTML kaçışlaması.
+
 ## Mimari
 
 ```
@@ -105,7 +130,8 @@ bir check çökerse koşum devam eder; hedef pakete asla yazılmaz (koşum
 ## Testler
 
 ```bash
-python -m unittest discover -s tests -v    # 44 test
+python -m unittest discover -s tests -v    # 68 test
+python tools/evaluate.py                   # ground-truth P/R/F1 (5 paket)
 ```
 
 Kapsam: A1 birim (bilinen-doğru/hatalı fixture), A2 tekrarlanabilirlik,
@@ -113,7 +139,10 @@ A3 read-only hash kanıtı, A6 çökme izolasyonu, ofis ayrıştırıcı birim
 testleri, seyrek-xlsx sütun hizası regresyonu, csv/xlsx matris senaryoları,
 ön ayar yükleyici, web arayüzü duman testi; v2/v3: kayıt taslağı (T1 +
 hedefe yazılmama kanıtı), ReqIF kapanışı ve uçtan uca, karşılaştırma
-farkları, CI çıkış kodu, marka etiketi.
+farkları, CI çıkış kodu, marka etiketi; v4: durum semantiği (warn/skipped),
+taslak-C5 otomatik ekleme, bağımlılık guard'ları, DTD/boyut/csv
+sertleştirmesi, maskeleme, kilitli dosya toleransı, değerlendirme
+altyapısı birim testleri, `--version`, taslak uç noktası.
 
 ## Kanıt / Teslim (D18)
 

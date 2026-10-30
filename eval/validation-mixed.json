@@ -1,0 +1,8 @@
+{
+  "package": "validation_scenarios/03_mixed_format",
+  "preset": "generic",
+  "description": "Temiz karma-format senaryosu: DOCX+XLSX+CSV+ReqIF tek pakette; kusur yok, yalnız kasıtlı bilgi çıktısı.",
+  "expected": [
+    {"check_id": "C5", "contains": "Algılanan id şemaları", "why": "kasıtlı bilgi çıktısı: karma-format paketinde id şeması özeti"}
+  ]
+}

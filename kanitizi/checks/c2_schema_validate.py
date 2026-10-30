@@ -10,8 +10,7 @@ from __future__ import annotations
 
 import json
 
-import jsonschema
-
+from .._deps import MISSING_JSONSCHEMA_MSG, jsonschema
 from ..models import Finding
 
 CHECK_ID = "C2"
@@ -41,6 +40,13 @@ def _sample_envelope(schema: dict) -> dict:
 
 def run(ctx) -> list[Finding]:
     findings: list[Finding] = []
+    if jsonschema is None:
+        findings.append(Finding(
+            CHECK_ID, CHECK_NAME, "error",
+            MISSING_JSONSCHEMA_MSG,
+            file="(paket değil)", line=1,
+            remedy="pip install jsonschema ile kur ve koşumu tekrarla."))
+        return findings
     schema_files = [f for f in ctx.glob(".json") if f.startswith("schemas/")]
     if not schema_files:
         schema_files = [f for f in ctx.glob(".json")

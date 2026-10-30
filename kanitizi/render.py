@@ -10,6 +10,15 @@ from .models import Finding, RunManifest
 _PRIORITY_LABEL = {"P0": "P0 — release blocker", "P1": "P1 — kritik",
                    "P2": "P2 — önemli", "P3": "P3 — bilgi/ufak"}
 _ORDER = ["P0", "P1", "P2", "P3"]
+_STATUS_LABEL = {"pass": "✅ geçti", "warn": "⚠️ uyarı", "fail": "❌ bulgu",
+                 "error": "💥 kontrol hatası", "skipped": "⏭️ atlandı"}
+_STATUS_CLASS = {"pass": "ok", "warn": "warn", "fail": "fail",
+                 "error": "fail", "skipped": "skip"}
+_STATUS_LEGEND = ("_Durum gösterimi: ✅ geçti (bulgu yok) · ⚠️ uyarı (yalnız "
+                  "uyarı/bilgi bulgusu) · ❌ bulgu (en az bir hata bulgusu) · "
+                  "💥 kontrol hatası (check çöktü, koşum sürdü) · ⏭️ atlandı "
+                  "(bu koşumda seçilmedi). Kapı kararı: HOLD = P0/P1 bulgu "
+                  "var; OK = yok._")
 
 
 def _group(findings: list[Finding]) -> dict[str, list[Finding]]:
@@ -65,12 +74,11 @@ def _markdown(m: RunManifest, findings: list[Finding],
         "|---|---|---|---|---|",
     ]
     for c in m.checks:
-        status = {"pass": "✅ geçti", "fail": "❌ bulgu",
-                  "error": "⚠️ kontrol hatası"}[c["status"]]
+        status = _STATUS_LABEL.get(c["status"], c["status"])
         err = f" — {c['error']}" if c["error"] else ""
         lines.append(f"| {c['check_id']} | {c['check_name']} | {status}{err} "
                      f"| {c['finding_count']} | {c['duration_s']} sn |")
-    lines += ["", "## Bulgular", ""]
+    lines += ["", _STATUS_LEGEND, "", "## Bulgular", ""]
     grouped = _group(findings)
     for p in _ORDER:
         if not grouped.get(p):
@@ -97,8 +105,12 @@ def _markdown(m: RunManifest, findings: list[Finding],
             f"- {draft.get('approval', '')}",
             "- Araç hedef pakete hiçbir koşulda yazmaz; taslağın registry'ye "
             "uygulanması kayıtlı insan onayı (D19) ile elle yapılır.",
-            "",
         ]
+        if draft.get("c5_auto_added"):
+            lines.append("- Not: --draft-registry bu koşumda C5'i otomatik "
+                         "ekledi (kapanış hesabı için); taslak, raporun C5 "
+                         "bulgularıyla tutarlıdır.")
+        lines.append("")
     comp = getattr(m, "comparison", None)
     if comp:
         lines += [
@@ -151,6 +163,7 @@ th{background:var(--accent,#4a6fa5);color:#fff;font-weight:600;}
 font-weight:700;color:#fff;}
 .P0{background:#c0392b;}.P1{background:#d35400;}.P2{background:#b7950b;}.P3{background:#7f8c8d;}
 .ok{color:#1e8449;font-weight:700;}.fail{color:#c0392b;font-weight:700;}
+.warn{color:#b7950b;font-weight:700;}.skip{color:#7f8c8d;font-weight:700;}
 .verdict-HOLD{background:#c0392b;color:#fff;padding:6px 14px;border-radius:6px;
 font-weight:700;display:inline-block;margin:6px 0;}
 .verdict-OK{background:#1e8449;color:#fff;padding:6px 14px;border-radius:6px;
@@ -180,8 +193,9 @@ def _html(m: RunManifest, findings: list[Finding],
         ])
     check_rows = "".join(
         f"<tr><td><b>{e(c['check_id'])}</b></td><td>{e(c['check_name'])}</td>"
-        f"<td class=\"{'ok' if c['status']=='pass' else 'fail'}\">{e(c['status'])}"
-        + (f" — {e(c['error'])}" if c["error"] else "") +
+        f"<td class=\"{_STATUS_CLASS.get(c['status'], 'ok')}\">"
+        f"{e(_STATUS_LABEL.get(c['status'], c['status']))}"
+        + (f" — {e(c.get('error') or '')}" if c.get("error") else "") +
         f"</td><td>{c['finding_count']}</td><td>{c['duration_s']} sn</td></tr>"
         for c in m.checks)
     grouped = _group(findings)
@@ -215,6 +229,7 @@ def _html(m: RunManifest, findings: list[Finding],
 <h2>Kontrol sonuçları</h2>
 <table><tr><th>Check</th><th>Ad</th><th>Durum</th><th>Bulgu</th><th>Süre</th></tr>
 {check_rows}</table>
+<p style="font-size:.85rem;color:var(--muted-foreground,#666)">{e(_STATUS_LEGEND.replace('_', ''))}</p>
 {''.join(fblocks)}
 {_draft_html(m, e)}
 {_comp_html(m, e)}
@@ -238,7 +253,10 @@ def _draft_html(m: RunManifest, e) -> str:
             f"<p>Dosya: <code>{e(str(d.get('path', 'registry-draft.yaml')))}</code> · "
             f"eksik gereksinim: <b>{d.get('missing_total', '?')}</b> ({e(by_prefix)})<br>"
             f"{e(str(d.get('approval', '')))} — araç hedef pakete hiçbir koşulda yazmaz; "
-            f"uygulama kayıtlı insan onayı (D19) ile elle yapılır.</p>")
+            f"uygulama kayıtlı insan onayı (D19) ile elle yapılır.</p>"
+            + ("<p>Not: --draft-registry bu koşumda C5'i otomatik ekledi "
+               "(kapanış hesabı için); taslak, raporun C5 bulgularıyla "
+               "tutarlıdır.</p>" if d.get("c5_auto_added") else ""))
 
 
 def _comp_html(m: RunManifest, e) -> str:

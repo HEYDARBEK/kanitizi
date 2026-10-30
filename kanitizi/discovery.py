@@ -10,9 +10,8 @@ import json
 from pathlib import Path
 from typing import Optional
 
-import yaml
-
 from . import office
+from ._deps import MISSING_YAML_MSG, yaml
 from .presets import Preset
 
 TEXT_SUFFIXES = (".md", ".txt", ".docx", ".xlsx", ".csv", ".reqif")
@@ -68,8 +67,14 @@ class TargetContext:
     # --- okuma -------------------------------------------------------
     def read(self, rel: str) -> str:
         if rel not in self._text_cache:
-            raw = (self.root / rel).read_bytes()
-            self._text_cache[rel] = raw.decode("utf-8", errors="replace")
+            try:
+                raw = (self.root / rel).read_bytes()
+            except OSError as exc:
+                # Kilitli/erişilemez dosya: sessiz boş metin yerine kayıt altına al
+                self._text_errors[rel] = f"okunamadı: {type(exc).__name__}"
+                self._text_cache[rel] = ""
+            else:
+                self._text_cache[rel] = raw.decode("utf-8", errors="replace")
         return self._text_cache[rel]
 
     def read_lines(self, rel: str) -> list[str]:
@@ -95,14 +100,28 @@ class TargetContext:
         self.text_lines(rel)  # hatayı tetikle/kache'le
         return self._text_errors.get(rel)
 
+    def all_text_errors(self) -> dict[str, str]:
+        """Tüm kaynaklardaki okuma/ayrıştırma hataları (rel → mesaj).
+
+        Tüm metin kaynaklarını tetikler; C1 bunları bulguya çevirir ki
+        kilitli veya bozuk dosya sessiz kalmasın.
+        """
+        for rel in self._files:
+            if rel.lower().endswith(TEXT_SUFFIXES):
+                self.text_lines(rel)
+        return dict(self._text_errors)
+
     # --- parse (hatayı istisna olarak değil sonuç olarak döndürür) ---
     def parse_yaml(self, rel: str) -> tuple[bool, object]:
         """(ok, veri|hatamesajı). Hata Check'in bulgusuna dönüşür."""
         if rel not in self._yaml_cache:
-            try:
-                self._yaml_cache[rel] = (True, yaml.safe_load(self.read(rel)))
-            except yaml.YAMLError as exc:
-                self._yaml_cache[rel] = (False, str(exc))
+            if yaml is None:
+                self._yaml_cache[rel] = (False, MISSING_YAML_MSG)
+            else:
+                try:
+                    self._yaml_cache[rel] = (True, yaml.safe_load(self.read(rel)))
+                except yaml.YAMLError as exc:
+                    self._yaml_cache[rel] = (False, str(exc))
         return self._yaml_cache[rel]
 
     def parse_json(self, rel: str) -> tuple[bool, object]:

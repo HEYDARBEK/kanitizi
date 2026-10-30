@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import yaml
+from ._deps import MISSING_YAML_MSG, yaml
 
 PRESETS_DIR = Path(__file__).parent / "presets"
 
@@ -46,6 +46,8 @@ def load_preset(name_or_path: str | None) -> Preset:
         raise FileNotFoundError(
             f"Ön ayar bulunamadı: {name_or_path} "
             f"(arandı: {p}; hazır olanlar: {available()})")
+    if yaml is None:
+        raise ValueError(MISSING_YAML_MSG)
     data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
     base = default_preset()
     return Preset(

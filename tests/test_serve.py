@@ -13,13 +13,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import serve  # noqa: E402
-from tests.helpers import MINI_GOOD  # noqa: E402
+from tests.helpers import MINI_GOOD, make_bad  # noqa: E402
 
 
 class ServeSmokeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory()
+        # ignore_cleanup_errors: Windows'ta sunucu iş parçacığı dosyayı
+        # bir an daha tutabilir; temizlik hatası test başarısızlığı olmamalı
+        cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         cls.out = Path(cls.tmp.name) / "out"
         cls.server = serve.create_server(cls.out, port=0)
         cls.port = cls.server.server_address[1]
@@ -30,6 +32,8 @@ class ServeSmokeTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.server.shutdown()
+        cls.server.server_close()      # soket + tutamaçları bırak
+        cls.thread.join(timeout=5)     # iş parçacığı gerçekten bitsin
         cls.tmp.cleanup()
 
     def _url(self, path="/"):
@@ -55,6 +59,37 @@ class ServeSmokeTests(unittest.TestCase):
             body = r.read().decode("utf-8")
         self.assertIn("/report/", final)
         self.assertIn("Kanıtİzi Denetim Raporu", body)
+        self.assertIn("atlandı", body)          # v4: seçilmeyen check görünür
+
+    def test_draft_endpoint_serves_registry_draft(self):
+        bad = Path(tempfile.mkdtemp(prefix="kanitizi-bad-")) / "bad"
+        make_bad(bad)
+        try:
+            data = ("target=" + str(bad).replace("\\", "/")
+                    + "&preset=generic&llm=off").encode()
+            req = urllib.request.Request(self._url("/run"), data=data,
+                                         method="POST")
+            with urllib.request.urlopen(req, timeout=60) as r:
+                run_id = r.url.rstrip("/").split("/")[-1]
+            with urllib.request.urlopen(self._url(f"/draft/{run_id}"),
+                                        timeout=10) as d:
+                self.assertEqual(d.status, 200)
+                body = d.read().decode("utf-8")
+        finally:
+            import shutil
+            shutil.rmtree(bad.parent, ignore_errors=True)
+        self.assertIn("T1", body)               # onay başlığı
+        self.assertIn("id: FR-002", body)       # make_bad'ın eksik bıraktığı id
+
+    def test_draft_endpoint_bad_id_404(self):
+        try:
+            with urllib.request.urlopen(self._url("/draft/..%5Cevil"),
+                                        timeout=10) as r:
+                status = r.status
+        except urllib.error.HTTPError as exc:
+            status = exc.code
+            exc.close()
+        self.assertEqual(status, 404)
 
     def test_bad_target_returns_400(self):
         data = b"target=C%3A%2Fyok%2Fboyle%2Fklasor&preset=generic"

@@ -29,6 +29,13 @@ class Finding:
     priority: str = "P3"  # triaj sırasında atanır (deterministik kural)
     claim_level: str = CLAIM_VERIFIED
 
+    def __post_init__(self):
+        # Hassas değerler bulguya girmeden maskelenir (deterministik →
+        # A2 tekrarlanabilirlik korunur; bkz. kanitizi/redact.py)
+        from .redact import redact
+        self.message = redact(self.message)
+        self.evidence = redact(self.evidence)
+
     def to_dict(self) -> dict:
         return asdict(self)
 
@@ -43,7 +50,7 @@ class Finding:
 class CheckResult:
     check_id: str
     check_name: str
-    status: str  # pass | fail | error
+    status: str  # pass | warn | fail | error | skipped
     findings: List[Finding] = field(default_factory=list)
     duration_s: float = 0.0
     error: str = ""

@@ -81,4 +81,13 @@ def run(ctx) -> list[Finding]:
                     f"Profil zinciri tanımsız komuta referans veriyor: {pname} → {step}",
                     evidence=(f"'{step}' command-catalog.yaml içinde tanımlı değil"),
                     remedy="Kataloğa komutu ekle veya zinciri düzelt."))
+
+    # okunamayan / ayrıştırılamayan kaynak dosyalar sessiz kalmamalı
+    for rel, err in sorted(ctx.all_text_errors().items()):
+        findings.append(Finding(
+            CHECK_ID, CHECK_NAME, "error",
+            f"Kaynak dosya işlenemedi: {rel}",
+            evidence=err[:300],
+            remedy="Dosyanın kilidini çözüp koşumu tekrarla; bozuksa "
+                   "paketten çıkar veya onar."))
     return findings

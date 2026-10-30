@@ -23,10 +23,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Kanıtİzi kurulumu (sıfır bağımlılık)
+      - name: Kanıtİzi kurulumu (minimal bağımlılık)
         run: |
           git clone --depth 1 https://github.com/<org>/kanitizi /tmp/kanitizi
+          pip install -r /tmp/kanitizi/requirements.txt
           # ya da: pip install kanitizi (yayımlandığında)
+
+      - name: Doğruluk değerlendirmesi (ground truth P/R/F1)
+        run: |
+          cd /tmp/kanitizi
+          python tools/evaluate.py --min-f1 1.0 || {
+            echo "F1 eşiğin altında — bulgu seti geriledi"; exit 1; }
 
       - name: Önceki koşum kimliğini al (varsa)
         id: prev

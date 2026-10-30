@@ -36,6 +36,11 @@ KNOWN_LIMITATIONS = [
     "kontrolleri v2 kapsamıdır.",
     "Yönetici özeti LLM ile üretildiyse Observed seviyesindedir; bulgu kümesi "
     "bundan etkilenmez.",
+    "LLM özeti etkinse bulgu metinleri (dosya adları ve kanıt satırları "
+    "dahil) yapılandırılmış biçimde LLM sağlayıcısına gönderilir; hassas "
+    "paketlerde --no-llm kullanın.",
+    "Doğruluk metrikleri (precision/recall/F1) tools/evaluate.py "
+    "değerlendirme altyapısı ile ayrıca ölçülür.",
     "Rapor dili Türkçedir.",
 ]
 
@@ -76,6 +81,14 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
         unknown = [c for c in selected if c not in ALL_CHECKS]
         if unknown:
             raise ValueError(f"bilinmeyen check: {unknown}")
+
+    # --draft-registry C5 kapanış hesabına dayanır: C5 seçilmemişse
+    # otomatik eklenir ki taslak, aynı raporda görünen C5 bulgularıyla
+    # her zaman tutarlı olsun (kullanıcı karışıklığı önlenir).
+    c5_auto_added = False
+    if draft_registry and selected and "C5" not in selected:
+        selected = [*selected, "C5"]
+        c5_auto_added = True
 
     results = run_checks(ctx, selected)
     findings = triage([f for r in results for f in r.findings])
@@ -119,7 +132,7 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
             draft_text, draft_info = draft_result
             (out_dir / "registry-draft.yaml").write_text(
                 draft_text, encoding="utf-8")
-            draft_info = {**draft_info,
+            draft_info = {**draft_info, "c5_auto_added": c5_auto_added,
                           "path": str(out_dir / "registry-draft.yaml")}
 
     # v2 — önceki koşumla karşılaştırma (yeni/çözülen bulgular)
@@ -179,7 +192,7 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
         print(f"Koşum: {run_id}  (ön ayar: {preset.name})")
         print(f"Hedef: {ctx.root} ({file_count} dosya)")
         for r in results:
-            print(f"  [{r.check_id}] {r.check_name:24s} {r.status:5s} "
+            print(f"  [{r.check_id}] {r.check_name:24s} {r.status:7s} "
                   f"{len(r.findings)} bulgu")
         print(f"Toplam: {len(findings)} bulgu {by_priority}")
         print(f"Salt-okunur kanıtı: "
@@ -188,6 +201,9 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
         if draft_info:
             print(f"Kayıt taslağı (T1 — onay bekler): "
                   f"{draft_info['path']} ({draft_info['missing_total']} id)")
+            if draft_info.get("c5_auto_added"):
+                print("Not: --draft-registry, C5'i otomatik ekledi "
+                      "(kapanış hesabı için)")
         if comparison:
             print(f"Karşılaştırma ({comparison['compared_run']}): "
                   f"+{comparison['new_count']} yeni, "
@@ -229,6 +245,9 @@ def main(argv=None) -> int:
                     help="White-label: raporda 'Hazırlayan' etiketi")
     ap.add_argument("--fail-on-hold", action="store_true",
                     help="Kapı kararı HOLD ise çıkış kodu 1 (CI tetikleyici)")
+    ap.add_argument("-V", "--version", action="version",
+                    version=f"{TOOL_NAME} {__version__}",
+                    help="Sürümü yaz ve çık")
     args = ap.parse_args(argv)
     checks = [c.strip().upper() for c in args.checks.split(",")] \
         if args.checks else None

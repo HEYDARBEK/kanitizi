@@ -22,6 +22,7 @@ from kanitizi.cli import run_audit
 from kanitizi.presets import available as available_presets
 
 _SAFE_ID = re.compile(r"^[A-Za-z0-9:_-]+$")
+_E = html.escape  # tüm dış kaynaklı dizeler HTML'e kaçışla girer
 
 _CSS = """
 body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;padding:24px;color:#1a1a2e;background:#fafafa;}
@@ -64,6 +65,9 @@ class Handler(BaseHTTPRequestHandler):
             self._serve_run_file(path, "run_manifest.json", "application/json")
         elif path.startswith("/findings/"):
             self._serve_run_file(path, "findings.jsonl", "text/plain; charset=utf-8")
+        elif path.startswith("/draft/"):
+            self._serve_run_file(path, "registry-draft.yaml",
+                                 "text/yaml; charset=utf-8")
         else:
             self._send_html(b"404", 404)
 
@@ -104,7 +108,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not Path(target).is_dir():
             self._send_html(_page("Kanıtİzi",
-                f"<div class='msg'>Klasör bulunamadı: <code>{target}</code></div>"
+                f"<div class='msg'>Klasör bulunamadı: "
+                f"<code>{_E(target)}</code></div>"
                 "<p><a href='/'>← geri</a></p>"), 400)
             return
         try:
@@ -142,13 +147,17 @@ class Handler(BaseHTTPRequestHandler):
             f"<td>{' → '.join(str(x.get('findings_by_priority', {}).get('P0', 0)) for x in reversed(rs[-8:]))}</td></tr>"
             for t, rs in sorted(by_target.items()))
         rows = "".join(
-            f"<tr><td><a href='/report/{r['run_id']}'>{r['run_id']}</a></td>"
-            f"<td>{r.get('started_at', '')}</td>"
-            f"<td><code>{r.get('target_path', '')}</code></td>"
-            f"<td><span class='verdict-{r.get('verdict', '')}'>{r.get('verdict', '')}</span></td>"
+            f"<tr><td><a href='/report/{_E(r['run_id'])}'>{_E(r['run_id'])}</a></td>"
+            f"<td>{_E(r.get('started_at', ''))}</td>"
+            f"<td><code>{_E(r.get('target_path', ''))}</code></td>"
+            f"<td><span class='verdict-{_E(r.get('verdict', ''))}'>"
+            f"{_E(r.get('verdict', ''))}</span></td>"
             f"<td>{r.get('findings_total', 0)}</td>"
-            f"<td>{r.get('agent_mode', '')}</td>"
-            f"<td>{r.get('preset', '')}</td></tr>"
+            f"<td>{_E(r.get('agent_mode', ''))}</td>"
+            f"<td>{_E(r.get('preset', ''))}</td>"
+            + (f"<td><a href='/draft/{_E(r['run_id'])}'>taslak</a></td>"
+               if r.get("registry_draft") else "<td></td>")
+            + "</tr>"
             for r in runs)
         body = f"""
 <h1>Kanıtİzi <small style='color:#888;font-weight:400'>— kanıtlı izlenebilirlik denetçisi</small></h1>
@@ -167,7 +176,7 @@ class Handler(BaseHTTPRequestHandler):
 </form>
 <h2>Geçmiş koşumlar ({len(runs)})</h2>
 <table><tr><th>Koşum</th><th>Başlangıç</th><th>Hedef</th>
-<th>Karar</th><th>Bulgu</th><th>Ajan</th><th>Ön ayar</th></tr>{rows}</table>
+<th>Karar</th><th>Bulgu</th><th>Ajan</th><th>Ön ayar</th><th>Taslak</th></tr>{rows}</table>
 <h2>P0 seyri (hedef başına)</h2>
 <table><tr><th>Hedef</th><th>Koşum</th><th>Son karar</th>
 <th>P0: eski → yeni</th></tr>{trend_rows}</table>

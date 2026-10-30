@@ -1,8 +1,15 @@
 """Office/CSV okuma adaptörleri — yalnızca stdlib (zipfile + ElementTree).
 
 Ticari gerekçe: gerçek SRS'ler Word'de, izlenebilirlik matrisleri Excel'de
-yaşar; ürün sıfır pip bağımlılığıyla bunları okuyabilmelidir.
-Bulgu satır numaraları için docx'te paragraf/satır indeksi kullanılır.
+yaşar; ofis ayrıştırma sıfır pip bağımlılığıyla çalışır (aracın tamamı için
+bkz. requirements.txt). Bulgu satır numaraları için docx'te paragraf/satır
+indeksi kullanılır.
+
+Güvenlik (girdi güvensiz kabul edilir):
+  - dosya boyutu sınırı (100 MB) ve zip üyesi açılmış boyut sınırı (200 MB)
+    → zip bombası / aşırı bellek tüketimi koruması
+  - DTD/ENTITY içeren XML reddedilir → XML varlık genişletme (billion
+    laughs) saldırısı koruması
 """
 
 from __future__ import annotations
@@ -14,9 +21,49 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+_MAX_FILE_BYTES = 100 * 1024 * 1024     # disk boyutu sınırı
+_MAX_MEMBER_BYTES = 200 * 1024 * 1024   # zip üyesi açılmış boyut sınırı
+
 
 class OfficeParseError(Exception):
     pass
+
+
+def _size_guard(path) -> None:
+    try:
+        size = Path(path).stat().st_size
+    except OSError as exc:
+        raise OfficeParseError(f"dosya erişilemedi: {exc}") from exc
+    if size > _MAX_FILE_BYTES:
+        raise OfficeParseError(
+            f"dosya çok büyük ({size / 1e6:.0f} MB > 100 MB sınırı)")
+
+
+def _xml_guard(xml_bytes: bytes) -> None:
+    """DTD/varlık tanımı reddi — XML bombası (billion laughs) koruması."""
+    head = xml_bytes[:262144]
+    if b"<!DOCTYPE" in head or b"<!ENTITY" in head:
+        raise OfficeParseError(
+            "DTD/varlık tanımı içeren XML reddedildi (güvenlik)")
+
+
+def _read_member(zf: zipfile.ZipFile, name: str) -> bytes:
+    info = zf.getinfo(name)
+    if info.file_size > _MAX_MEMBER_BYTES:
+        raise OfficeParseError(
+            f"zip üyesi çok büyük: {name} "
+            f"({info.file_size / 1e6:.0f} MB > 200 MB sınırı)")
+    return zf.read(name)
+
+
+def _xml_member(zf: zipfile.ZipFile, name: str):
+    """Boyut + DTD korumalı zip üyesi XML'i ayrıştırır."""
+    data = _read_member(zf, name)
+    _xml_guard(data)
+    try:
+        return ET.fromstring(data)
+    except ET.ParseError as exc:
+        raise OfficeParseError(f"XML bozuk ({name}): {exc}") from exc
 
 
 def _local(tag: str) -> str:
@@ -26,15 +73,12 @@ def _local(tag: str) -> str:
 # ---------------------------------------------------------------- docx
 def extract_docx_text(path) -> list[str]:
     """Paragraf ve tablo satırlarını satır listesine döker (belge sırasıyla)."""
+    _size_guard(path)
     try:
         with zipfile.ZipFile(path) as zf:
-            xml_bytes = zf.read("word/document.xml")
-    except (zipfile.BadZipFile, KeyError) as exc:
+            root = _xml_member(zf, "word/document.xml")
+    except (zipfile.BadZipFile, KeyError, OfficeParseError) as exc:
         raise OfficeParseError(f"docx okunamadı: {exc}") from exc
-    try:
-        root = ET.fromstring(xml_bytes)
-    except ET.ParseError as exc:
-        raise OfficeParseError(f"docx XML bozuk: {exc}") from exc
 
     def para_text(p) -> str:
         return "".join(t.text or "" for t in p.iter() if _local(t.tag) == "t").strip()
@@ -75,11 +119,11 @@ def _xlsx_sheets(zf: zipfile.ZipFile) -> list[tuple[str, str]]:
     ns_r = "{http://schemas.openxmlformats.org/package/2006/relationships}"
     rid_to_target: dict[str, str] = {}
     if "xl/_rels/workbook.xml.rels" in zf.namelist():
-        rels = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+        rels = _xml_member(zf, "xl/_rels/workbook.xml.rels")
         for rel in rels:
             rid_to_target[rel.get("Id")] = rel.get("Target", "")
     out: list[tuple[str, str]] = []
-    wb = ET.fromstring(zf.read("xl/workbook.xml"))
+    wb = _xml_member(zf, "xl/workbook.xml")
     for sheet in wb.iter():
         if _local(sheet.tag) != "sheet":
             continue
@@ -95,8 +139,8 @@ def _xlsx_shared(zf: zipfile.ZipFile) -> list[str]:
     if "xl/sharedStrings.xml" not in zf.namelist():
         return []
     try:
-        root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
-    except ET.ParseError:
+        root = _xml_member(zf, "xl/sharedStrings.xml")
+    except OfficeParseError:
         return []
     out: list[str] = []
     for si in root:
@@ -120,6 +164,7 @@ def extract_xlsx_rows(path) -> list[list[str]]:
     Sütun konumu hücrenin 'r' referansından (ör. 'C7') çözülür; seyrek
     satırlarda (boş hücre dosyaya yazılmamışsa) kayma olmaz.
     """
+    _size_guard(path)
     try:
         with zipfile.ZipFile(path) as zf:
             sheets = _xlsx_sheets(zf)
@@ -129,8 +174,8 @@ def extract_xlsx_rows(path) -> list[list[str]]:
             _, part = sheets[0]
             if part not in zf.namelist():
                 raise OfficeParseError(f"sayfa parçası yok: {part}")
-            sheet = ET.fromstring(zf.read(part))
-    except (zipfile.BadZipFile, ET.ParseError) as exc:
+            sheet = _xml_member(zf, part)
+    except (zipfile.BadZipFile, KeyError, OfficeParseError) as exc:
         raise OfficeParseError(f"xlsx okunamadı: {exc}") from exc
 
     rows: list[list[str]] = []
@@ -173,10 +218,11 @@ def extract_xlsx_text(path) -> list[str]:
 
 # ---------------------------------------------------------------- csv
 def extract_csv_rows(path) -> list[list[str]]:
+    _size_guard(path)
     try:
         with open(path, encoding="utf-8-sig", newline="") as fh:
             return [row for row in csv.reader(fh)]
-    except (OSError, UnicodeDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, csv.Error) as exc:
         raise OfficeParseError(f"csv okunamadı: {exc}") from exc
 
 
@@ -194,8 +240,14 @@ def reqif_lines(path) -> list[str]:
     id taraması (ids.ID_TOKEN) gerisini halleder. SPEC-OBJECT yoksa
     ham satırlara düşer.
     """
+    _size_guard(path)
     try:
-        root = ET.parse(path).getroot()
+        raw = Path(path).read_bytes()
+    except OSError as exc:
+        raise OfficeParseError(f"reqif okunamadı: {exc}") from exc
+    _xml_guard(raw)
+    try:
+        root = ET.fromstring(raw)
     except ET.ParseError as exc:
         raise OfficeParseError(f"reqif XML bozuk: {exc}") from exc
     lines: list[str] = []
@@ -205,11 +257,8 @@ def reqif_lines(path) -> list[str]:
             if text:
                 lines.append(text[:2000])
     if not lines:
-        try:
-            raw = Path(path).read_bytes().decode("utf-8", errors="replace")
-        except OSError as exc:
-            raise OfficeParseError(f"reqif okunamadı: {exc}") from exc
-        lines = [l.strip() for l in raw.splitlines() if l.strip()]
+        lines = [l.strip() for l in raw.decode("utf-8", errors="replace")
+                 .splitlines() if l.strip()]
     return lines
 
 

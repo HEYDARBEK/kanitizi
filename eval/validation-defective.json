@@ -1,0 +1,14 @@
+{
+  "package": "validation_scenarios/02_controlled_defective",
+  "preset": "generic",
+  "description": "Kontrollü kusurlu senaryo (validation_scenarios/ground_truth.md ile uyumlu).",
+  "expected": [
+    {"check_id": "C5", "contains": "1 REQ maddesi registry'de girdisiz: REQ-102", "why": "bilinçli: REQ-102 registry'de yok"},
+    {"check_id": "C5", "contains": "REQ-101.evidence boş", "why": "bilinçli: boş evidence"},
+    {"check_id": "C4", "contains": "missing/SRS.docx", "why": "bilinçli: kırık link"},
+    {"check_id": "C6", "contains": "TEST-999", "why": "bilinçli: dangling id"},
+    {"check_id": "C5", "contains": "Algılanan id şemaları", "why": "kasıtlı bilgi çıktısı"},
+    {"check_id": "C7", "contains": "Status beyanı yok: README.md", "why": "bilinçli: README'de Status yok"},
+    {"check_id": "C7", "contains": "Status beyanı yok: SRS.docx", "why": "bilinçli: SRS.docx'ta Status yok"}
+  ]
+}
