@@ -1,0 +1,29 @@
+# ============================================================
+# KANITİZİ KAYIT TASLAĞI — İNSAN ONAYI GEREKLİ (T1, D19)
+# ============================================================
+# Bu dosya Kanıtİzi tarafından üretilmiştir ve HEDEF PAKETE
+# UYGULANMAMIŞTIR; yalnızca koşum çıktı klasöründe yer alır.
+#
+# Kaynak registry : traceability-registry.yaml
+# Eksik gereksinim: 1 adet (REQ: 1)
+# Üretim koşumu   : 20261030T120409Z-80083c
+#
+# Uygulama prosedürü (insan onayı):
+#   1. Taslağı gözden geçir; her id için design/contract/tests/evals/
+#      evidence bağlantılarını doldur (boş köşeli parantezler).
+#   2. Onay verildiğinde girdileri registry dosyasına elle aktar
+#      (kopyala-yapıştır veya satır ekleme).
+#   3. Yeniden denetim koş ve kapanışın P0'tan düştüğünü doğrula.
+# Bu aracın kendisi hiçbir koşulda hedef pakete yazmaz.
+# ============================================================
+
+version: "draft"
+source_registry: "traceability-registry.yaml"
+requirements:
+
+  - id: REQ-102
+    design: []
+    contract: []
+    tests: []
+    evals: []
+    evidence: []

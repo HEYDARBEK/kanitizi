@@ -1,0 +1,15 @@
+version: "1.0"
+status: validation baseline
+requirements:
+  - id: REQ-101
+    design: [DES-101]
+    contract: [C-101]
+    tests: [TC-101]
+    evals: [E-101]
+    evidence: [EV-101]
+  - id: REQ-102
+    design: [DES-102]
+    contract: [C-102]
+    tests: [TC-102]
+    evals: [E-102]
+    evidence: [EV-102]

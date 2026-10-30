@@ -1,0 +1,91 @@
+{
+  "run_id": "20261030T120356Z-8fb763",
+  "tool": "kanitizi",
+  "tool_version": "3.0.0",
+  "started_at": "2026-10-30T12:03:56+00:00",
+  "finished_at": "2026-10-30T12:03:56+00:00",
+  "target_path": "C:\\Users\\TAHA\\kanitizi\\validation_scenarios\\03_mixed_format",
+  "target_file_count": 6,
+  "target_digest_before": "c33bd1c91116ce37a4db739114cceff45a253ebdc9cc3455ad3fbfe4c7fba5f7",
+  "target_digest_after": "c33bd1c91116ce37a4db739114cceff45a253ebdc9cc3455ad3fbfe4c7fba5f7",
+  "target_readonly_verified": true,
+  "checks": [
+    {
+      "check_id": "C1",
+      "check_name": "yaml_parse_contract",
+      "status": "pass",
+      "duration_s": 0.0014,
+      "finding_count": 0,
+      "error": ""
+    },
+    {
+      "check_id": "C2",
+      "check_name": "schema_validate",
+      "status": "pass",
+      "duration_s": 0.0,
+      "finding_count": 0,
+      "error": ""
+    },
+    {
+      "check_id": "C3",
+      "check_name": "xref_docs_closure",
+      "status": "pass",
+      "duration_s": 0.0002,
+      "finding_count": 0,
+      "error": ""
+    },
+    {
+      "check_id": "C4",
+      "check_name": "link_check",
+      "status": "pass",
+      "duration_s": 0.0002,
+      "finding_count": 0,
+      "error": ""
+    },
+    {
+      "check_id": "C5",
+      "check_name": "traceability_closure",
+      "status": "pass",
+      "duration_s": 0.0036,
+      "finding_count": 1,
+      "error": ""
+    },
+    {
+      "check_id": "C6",
+      "check_name": "id_uniqueness",
+      "status": "pass",
+      "duration_s": 0.0001,
+      "finding_count": 0,
+      "error": ""
+    },
+    {
+      "check_id": "C7",
+      "check_name": "header_meta",
+      "status": "pass",
+      "duration_s": 0.0,
+      "finding_count": 0,
+      "error": ""
+    }
+  ],
+  "findings_total": 1,
+  "findings_by_priority": {
+    "P3": 1
+  },
+  "verdict": "OK",
+  "agent_mode": "disabled",
+  "llm": null,
+  "duration_s": 0.02938609998091124,
+  "known_limitations": [
+    "v1 yalnızca yapısal/deterministik kuralları denetler; doküman içeriğinin anlamsal kalitesi ölçülmez.",
+    "Aynı sayfa çapaları (#anchor) ve dış (http/https) linkler kapsam dışıdır.",
+    "docx/xlsx bulgularındaki satır numaraları paragraf/satır indeksidir (dosya biçimi gerçek satır numarası taşımaz).",
+    "validation-protocol'in bütçe aritmetiği, izin eşleme ve durum-değişmezi kontrolleri v2 kapsamıdır.",
+    "Yönetici özeti LLM ile üretildiyse Observed seviyesindedir; bulgu kümesi bundan etkilenmez.",
+    "Rapor dili Türkçedir."
+  ],
+  "claim_levels_note": "Check bulguları Verified (deterministik, tekrarlanabilir); LLM özeti Observed; Accepted iddiası üretilmez.",
+  "preset": "generic",
+  "registry_draft": null,
+  "comparison": null,
+  "brand": ""
+}

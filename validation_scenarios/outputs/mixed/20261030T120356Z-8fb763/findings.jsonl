@@ -1,0 +1,1 @@
+{"check_id": "C5", "check_name": "traceability_closure", "severity": "info", "message": "Algılanan id şemaları: DES (2), EV (2), REQ (2), TC (2)", "file": null, "line": null, "evidence": "kapama denetimi önekleri: PRD, FR, NFR, REQ, UR, SYS, SRS (ön ayar: generic)", "remedy": "", "finding_id": "F-0001", "priority": "P3", "claim_level": "Verified"}

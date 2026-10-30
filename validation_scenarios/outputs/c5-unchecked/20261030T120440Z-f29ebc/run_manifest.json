@@ -1,0 +1,59 @@
+{
+  "run_id": "20261030T120440Z-f29ebc",
+  "tool": "kanitizi",
+  "tool_version": "3.0.0",
+  "started_at": "2026-10-30T12:04:40+00:00",
+  "finished_at": "2026-10-30T12:04:40+00:00",
+  "target_path": "C:\\Users\\TAHA\\kanitizi\\validation_scenarios\\02_controlled_defective",
+  "target_file_count": 7,
+  "target_digest_before": "64a19ec1b7c878c9cc47fce3769745f84a6e56ea5b6b10791ff799df22279e66",
+  "target_digest_after": "64a19ec1b7c878c9cc47fce3769745f84a6e56ea5b6b10791ff799df22279e66",
+  "target_readonly_verified": true,
+  "checks": [
+    {
+      "check_id": "C1",
+      "check_name": "yaml_parse_contract",
+      "status": "pass",
+      "duration_s": 0.0007,
+      "finding_count": 0,
+      "error": ""
+    },
+    {
+      "check_id": "C7",
+      "check_name": "header_meta",
+      "status": "pass",
+      "duration_s": 0.0015,
+      "finding_count": 2,
+      "error": ""
+    }
+  ],
+  "findings_total": 2,
+  "findings_by_priority": {
+    "P3": 2
+  },
+  "verdict": "OK",
+  "agent_mode": "disabled",
+  "llm": null,
+  "duration_s": 0.008789400017121807,
+  "known_limitations": [
+    "v1 yalnızca yapısal/deterministik kuralları denetler; doküman içeriğinin anlamsal kalitesi ölçülmez.",
+    "Aynı sayfa çapaları (#anchor) ve dış (http/https) linkler kapsam dışıdır.",
+    "docx/xlsx bulgularındaki satır numaraları paragraf/satır indeksidir (dosya biçimi gerçek satır numarası taşımaz).",
+    "validation-protocol'in bütçe aritmetiği, izin eşleme ve durum-değişmezi kontrolleri v2 kapsamıdır.",
+    "Yönetici özeti LLM ile üretildiyse Observed seviyesindedir; bulgu kümesi bundan etkilenmez.",
+    "Rapor dili Türkçedir."
+  ],
+  "claim_levels_note": "Check bulguları Verified (deterministik, tekrarlanabilir); LLM özeti Observed; Accepted iddiası üretilmez.",
+  "preset": "iso26262",
+  "registry_draft": {
+    "missing_total": 1,
+    "by_prefix": {
+      "REQ": 1
+    },
+    "registry": "traceability-registry.yaml",
+    "approval": "T1 — insan onayı gerektirir; taslak hedef pakete uygulanmamıştır (D19)",
+    "path": "validation_scenarios\\outputs\\c5-unchecked\\20261030T120440Z-f29ebc\\registry-draft.yaml"
+  },
+  "comparison": null,
+  "brand": ""
+}

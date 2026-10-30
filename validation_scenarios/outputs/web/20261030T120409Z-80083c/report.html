@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kanıtİzi Raporu — 20261030T120409Z-80083c</title>
+<style>
+body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;padding:24px;
+color:var(--foreground,#1a1a2e);background:var(--card,#fafafa);}
+h1{font-size:1.4rem;margin:0 0 4px;} h2{font-size:1.1rem;margin-top:28px;
+border-bottom:2px solid var(--accent,#4a6fa5);padding-bottom:4px;}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9rem;}
+th,td{border:1px solid var(--border,#ccc);padding:6px 10px;text-align:left;vertical-align:top;}
+th{background:var(--accent,#4a6fa5);color:#fff;font-weight:600;}
+.meta td:first-child{width:180px;background:#f0f2f8;}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.75rem;
+font-weight:700;color:#fff;}
+.P0{background:#c0392b;}.P1{background:#d35400;}.P2{background:#b7950b;}.P3{background:#7f8c8d;}
+.ok{color:#1e8449;font-weight:700;}.fail{color:#c0392b;font-weight:700;}
+.verdict-HOLD{background:#c0392b;color:#fff;padding:6px 14px;border-radius:6px;
+font-weight:700;display:inline-block;margin:6px 0;}
+.verdict-OK{background:#1e8449;color:#fff;padding:6px 14px;border-radius:6px;
+font-weight:700;display:inline-block;margin:6px 0;}
+.finding{border-left:4px solid var(--accent,#4a6fa5);padding:8px 12px;margin:10px 0;
+background:var(--background,#fff);box-shadow:0 1px 2px rgba(0,0,0,.06);}
+.finding .ev{color:var(--muted-foreground,#666);font-size:.85rem;margin-top:4px;}
+code{background:#eef;padding:1px 4px;border-radius:3px;font-size:.85rem;}
+blockquote{border-left:4px solid var(--accent,#4a6fa5);margin:8px 0;padding:4px 14px;
+background:var(--background,#fff);}
+footer{margin-top:32px;color:var(--muted-foreground,#888);font-size:.8rem;}
+</style></head><body>
+<h1>Kanıtİzi Denetim Raporu</h1>
+<p>Hazırlayan: <b>Validation Lab</b> (white-label)</p>
+<p><code>20261030T120409Z-80083c</code> · araç v3.0.0</p>
+<div class="verdict-HOLD">KAPI KARARI: HOLD</div>
+<table class="meta"><tbody><tr><td>Hedef</td><td>C:\Users\TAHA\kanitizi\validation_scenarios\02_controlled_defective</td></tr><tr><td>Dosya sayısı</td><td>7</td></tr><tr><td>Başlangıç</td><td>2026-10-30T12:04:09+00:00</td></tr><tr><td>Süre (sn)</td><td>0.0</td></tr><tr><td>Salt-okunur kanıtı</td><td>✅ hedef değişmedi</td></tr><tr><td>Toplam bulgu</td><td>7</td></tr></tbody></table>
+<h2>Yönetici özeti <small>(ajan modu: disabled —
+şablon, deterministik)</small></h2>
+<blockquote>Pakette 7 dosya denetlendi; 7 bulgu üretildi (P0: 1, P1: 0, P2: 3, P3: 3). Genel kapı kararı: HOLD. P0/P1 sınıfı deterministik hatalar varsa paketin kendi validation-protocol&#x27;üne göre release HOLD durumundadır. (Şablon özeti — LLM katmanı bu koşumda devre dışı; bulguların tamamı deterministik ve Verified seviyesindedir.)</blockquote>
+<h2>Kontrol sonuçları</h2>
+<table><tr><th>Check</th><th>Ad</th><th>Durum</th><th>Bulgu</th><th>Süre</th></tr>
+<tr><td><b>C1</b></td><td>yaml_parse_contract</td><td class="ok">pass</td><td>0</td><td>0.0007 sn</td></tr><tr><td><b>C2</b></td><td>schema_validate</td><td class="ok">pass</td><td>0</td><td>0.0 sn</td></tr><tr><td><b>C3</b></td><td>xref_docs_closure</td><td class="ok">pass</td><td>0</td><td>0.0004 sn</td></tr><tr><td><b>C4</b></td><td>link_check</td><td class="fail">fail</td><td>1</td><td>0.0002 sn</td></tr><tr><td><b>C5</b></td><td>traceability_closure</td><td class="fail">fail</td><td>3</td><td>0.0022 sn</td></tr><tr><td><b>C6</b></td><td>id_uniqueness</td><td class="ok">pass</td><td>1</td><td>0.0001 sn</td></tr><tr><td><b>C7</b></td><td>header_meta</td><td class="ok">pass</td><td>2</td><td>0.0 sn</td></tr></table>
+<h2><span class='badge P0'>P0 — release blocker</span> — 1 bulgu</h2><div class='finding'><b>[C5 · error · Verified]</b> <code>traceability-registry.yaml:2</code> İzlenebilirlik kapanışı eksik — 1 REQ maddesi registry&#x27;de girdisiz: REQ-102<div class='ev'>Kanıt: registry status: &#x27;kalan gereksinimler release blocker&#x27;; tanımlı 2 REQ, kapsanan 1</div><div class='ev'>Öneri: Her eksik gereksinim için design/contract/tests/evals/evidence bağlantılı girdi ekle.</div></div><h2><span class='badge P2'>P2 — önemli</span> — 3 bulgu</h2><div class='finding'><b>[C4 · error · Verified]</b> <code>README.md:5</code> Kırık yerel link: README.md:5 → &#x27;missing/SRS.docx&#x27;<div class='ev'>Kanıt: [Requirements](missing/SRS.docx) · [Matrix](Traceability.xlsx)</div><div class='ev'>Öneri: Hedef dosyayı oluştur veya linki düzelt.</div></div><div class='finding'><b>[C5 · warning · Verified]</b> <code>traceability-registry.yaml:2</code> Registry girdisi eksik bağlantı: REQ-101.evidence boş</div><div class='finding'><b>[C6 · warning · Verified]</b> <code>traceability-registry.yaml:1</code> Registry&#x27;de geçen ancak paket dokümanlarında hiç tanımlanmamış id: TEST-999<div class='ev'>Kanıt: Bu id&#x27;ler paketin metin kaynaklarında (md/docx/xlsx/csv) görünmüyor</div><div class='ev'>Öneri: İlgili dokümanlarda tanımlarını ekle veya registry&#x27;yi düzelt.</div></div><h2><span class='badge P3'>P3 — bilgi/ufak</span> — 3 bulgu</h2><div class='finding'><b>[C5 · info · Verified]</b> Algılanan id şemaları: DES (2), EV (2), REQ (2), TC (2)<div class='ev'>Kanıt: kapama denetimi önekleri: REQ, FR, SR, SYS, SRS, SAF, ASR (ön ayar: iso26262)</div></div><div class='finding'><b>[C7 · warning · Verified]</b> <code>README.md:1</code> Doküman başlığında Status beyanı yok: README.md<div class='ev'>Kanıt: ilk 25 satır/blok tarandı</div><div class='ev'>Öneri: Başlığa Version/Status (Sürüm/Durum) satırı ekle.</div></div><div class='finding'><b>[C7 · warning · Verified]</b> <code>SRS.docx:1</code> Doküman başlığında Status beyanı yok: SRS.docx<div class='ev'>Kanıt: ilk 25 satır/blok tarandı</div><div class='ev'>Öneri: Başlığa Version/Status (Sürüm/Durum) satırı ekle.</div></div>
+<h2>Kayıt taslağı <span class='badge P1'>T1 — insan onayı bekler</span></h2><p>Dosya: <code>validation_scenarios\outputs\web\20261030T120409Z-80083c\registry-draft.yaml</code> · eksik gereksinim: <b>1</b> (REQ: 1)<br>T1 — insan onayı gerektirir; taslak hedef pakete uygulanmamıştır (D19) — araç hedef pakete hiçbir koşulda yazmaz; uygulama kayıtlı insan onayı (D19) ile elle yapılır.</p>
+
+<h2>İddia seviyeleri (D18)</h2>
+<p>Tüm check bulguları <b>Verified</b> (deterministik, tekrarlanabilir).
+Yönetici özeti şablon.
+Bu rapor <b>Accepted</b> iddiası içermez.</p>
+<h2>Bilinen sınırlamalar</h2><ul><li>v1 yalnızca yapısal/deterministik kuralları denetler; doküman içeriğinin anlamsal kalitesi ölçülmez.</li><li>Aynı sayfa çapaları (#anchor) ve dış (http/https) linkler kapsam dışıdır.</li><li>docx/xlsx bulgularındaki satır numaraları paragraf/satır indeksidir (dosya biçimi gerçek satır numarası taşımaz).</li><li>validation-protocol&#x27;in bütçe aritmetiği, izin eşleme ve durum-değişmezi kontrolleri v2 kapsamıdır.</li><li>Yönetici özeti LLM ile üretildiyse Observed seviyesindedir; bulgu kümesi bundan etkilenmez.</li><li>Rapor dili Türkçedir.</li></ul>
+<footer>Kanıt dosyaları: findings.jsonl · run_manifest.json ·
+hedef hash öncesi/sonrası manifest içinde.</footer>
+</body></html>

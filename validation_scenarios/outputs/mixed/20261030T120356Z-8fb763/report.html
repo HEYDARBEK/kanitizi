@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kanıtİzi Raporu — 20261030T120356Z-8fb763</title>
+<style>
+body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;padding:24px;
+color:var(--foreground,#1a1a2e);background:var(--card,#fafafa);}
+h1{font-size:1.4rem;margin:0 0 4px;} h2{font-size:1.1rem;margin-top:28px;
+border-bottom:2px solid var(--accent,#4a6fa5);padding-bottom:4px;}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9rem;}
+th,td{border:1px solid var(--border,#ccc);padding:6px 10px;text-align:left;vertical-align:top;}
+th{background:var(--accent,#4a6fa5);color:#fff;font-weight:600;}
+.meta td:first-child{width:180px;background:#f0f2f8;}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.75rem;
+font-weight:700;color:#fff;}
+.P0{background:#c0392b;}.P1{background:#d35400;}.P2{background:#b7950b;}.P3{background:#7f8c8d;}
+.ok{color:#1e8449;font-weight:700;}.fail{color:#c0392b;font-weight:700;}
+.verdict-HOLD{background:#c0392b;color:#fff;padding:6px 14px;border-radius:6px;
+font-weight:700;display:inline-block;margin:6px 0;}
+.verdict-OK{background:#1e8449;color:#fff;padding:6px 14px;border-radius:6px;
+font-weight:700;display:inline-block;margin:6px 0;}
+.finding{border-left:4px solid var(--accent,#4a6fa5);padding:8px 12px;margin:10px 0;
+background:var(--background,#fff);box-shadow:0 1px 2px rgba(0,0,0,.06);}
+.finding .ev{color:var(--muted-foreground,#666);font-size:.85rem;margin-top:4px;}
+code{background:#eef;padding:1px 4px;border-radius:3px;font-size:.85rem;}
+blockquote{border-left:4px solid var(--accent,#4a6fa5);margin:8px 0;padding:4px 14px;
+background:var(--background,#fff);}
+footer{margin-top:32px;color:var(--muted-foreground,#888);font-size:.8rem;}
+</style></head><body>
+<h1>Kanıtİzi Denetim Raporu</h1>
+
+<p><code>20261030T120356Z-8fb763</code> · araç v3.0.0</p>
+<div class="verdict-OK">KAPI KARARI: OK</div>
+<table class="meta"><tbody><tr><td>Hedef</td><td>C:\Users\TAHA\kanitizi\validation_scenarios\03_mixed_format</td></tr><tr><td>Dosya sayısı</td><td>6</td></tr><tr><td>Başlangıç</td><td>2026-10-30T12:03:56+00:00</td></tr><tr><td>Süre (sn)</td><td>0.0</td></tr><tr><td>Salt-okunur kanıtı</td><td>✅ hedef değişmedi</td></tr><tr><td>Toplam bulgu</td><td>1</td></tr></tbody></table>
+<h2>Yönetici özeti <small>(ajan modu: disabled —
+şablon, deterministik)</small></h2>
+<blockquote>Pakette 6 dosya denetlendi; 1 bulgu üretildi (P0: 0, P1: 0, P2: 0, P3: 1). Genel kapı kararı: OK. Kritik deterministik hata bulunmadı; kalan bulgular uyarı düzeyinde. (Şablon özeti — LLM katmanı bu koşumda devre dışı; bulguların tamamı deterministik ve Verified seviyesindedir.)</blockquote>
+<h2>Kontrol sonuçları</h2>
+<table><tr><th>Check</th><th>Ad</th><th>Durum</th><th>Bulgu</th><th>Süre</th></tr>
+<tr><td><b>C1</b></td><td>yaml_parse_contract</td><td class="ok">pass</td><td>0</td><td>0.0014 sn</td></tr><tr><td><b>C2</b></td><td>schema_validate</td><td class="ok">pass</td><td>0</td><td>0.0 sn</td></tr><tr><td><b>C3</b></td><td>xref_docs_closure</td><td class="ok">pass</td><td>0</td><td>0.0002 sn</td></tr><tr><td><b>C4</b></td><td>link_check</td><td class="ok">pass</td><td>0</td><td>0.0002 sn</td></tr><tr><td><b>C5</b></td><td>traceability_closure</td><td class="ok">pass</td><td>1</td><td>0.0036 sn</td></tr><tr><td><b>C6</b></td><td>id_uniqueness</td><td class="ok">pass</td><td>0</td><td>0.0001 sn</td></tr><tr><td><b>C7</b></td><td>header_meta</td><td class="ok">pass</td><td>0</td><td>0.0 sn</td></tr></table>
+<h2><span class='badge P3'>P3 — bilgi/ufak</span> — 1 bulgu</h2><div class='finding'><b>[C5 · info · Verified]</b> Algılanan id şemaları: DES (2), EV (2), REQ (2), TC (2)<div class='ev'>Kanıt: kapama denetimi önekleri: PRD, FR, NFR, REQ, UR, SYS, SRS (ön ayar: generic)</div></div>
+
+
+<h2>İddia seviyeleri (D18)</h2>
+<p>Tüm check bulguları <b>Verified</b> (deterministik, tekrarlanabilir).
+Yönetici özeti şablon.
+Bu rapor <b>Accepted</b> iddiası içermez.</p>
+<h2>Bilinen sınırlamalar</h2><ul><li>v1 yalnızca yapısal/deterministik kuralları denetler; doküman içeriğinin anlamsal kalitesi ölçülmez.</li><li>Aynı sayfa çapaları (#anchor) ve dış (http/https) linkler kapsam dışıdır.</li><li>docx/xlsx bulgularındaki satır numaraları paragraf/satır indeksidir (dosya biçimi gerçek satır numarası taşımaz).</li><li>validation-protocol&#x27;in bütçe aritmetiği, izin eşleme ve durum-değişmezi kontrolleri v2 kapsamıdır.</li><li>Yönetici özeti LLM ile üretildiyse Observed seviyesindedir; bulgu kümesi bundan etkilenmez.</li><li>Rapor dili Türkçedir.</li></ul>
+<footer>Kanıt dosyaları: findings.jsonl · run_manifest.json ·
+hedef hash öncesi/sonrası manifest içinde.</footer>
+</body></html>
