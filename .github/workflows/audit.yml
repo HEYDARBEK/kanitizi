@@ -1,0 +1,60 @@
+name: Kanıtİzi denetimi
+# Kanıtİzi CI örneği — her pull request'te izlenebilirlik denetimi.
+# --fail-on-hold: P0/P1 bulgu varsa (kapı kararı HOLD) işi kırmızı yapar.
+# --compare: önceki gecekoşumuna göre yeni/çözülen bulgu farkı.
+
+on:
+  pull_request:
+    paths:
+      - "**/*.md"
+      - "**/*.yaml"
+      - "**/*.csv"
+      - "**/*.docx"
+      - "**/*.xlsx"
+      - "**/*.reqif"
+  workflow_dispatch:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Kanıtİzi kurulumu (sıfır bağımlılık)
+        run: |
+          git clone --depth 1 https://github.com/<org>/kanitizi /tmp/kanitizi
+          # ya da: pip install kanitizi (yayımlandığında)
+
+      - name: Önceki koşum kimliğini al (varsa)
+        id: prev
+        run: |
+          id=$(cat .kanitizi-last-run 2>/dev/null || echo "")
+          echo "run_id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Denetimi çalıştır
+        run: |
+          cd /tmp/kanitizi
+          extra=""
+          if [ -n "${{ steps.prev.outputs.run_id }}" ]; then
+            extra="--compare ${{ steps.prev.outputs.run_id }}"
+          fi
+          python run.py --target "$GITHUB_WORKSPACE" \
+            --out "$GITHUB_WORKSPACE/kanitizi-output" \
+            --preset generic --no-llm --draft-registry \
+            --fail-on-hold $extra
+
+      - name: Raporu artifact olarak yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kanitizi-rapor
+          path: kanitizi-output/
+
+      - name: Koşum kimliğini kaydet
+        if: always()
+        run: |
+          latest=$(ls kanitizi-output | grep -E '^[0-9]{8}T' | tail -1)
+          echo "$latest" > .kanitizi-last-run

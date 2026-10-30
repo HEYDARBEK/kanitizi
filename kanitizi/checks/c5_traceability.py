@@ -22,24 +22,32 @@ CHECK_ID = "C5"
 CHECK_NAME = "traceability_closure"
 
 
+def coverage(ctx, preset: Preset):
+    """C5 ve kayıt-taslak üreticinin ortak hesabı.
+
+    Dönen: (tüm_id_şemaları, gereksinim_şemaları, kapsanan_id'ler,
+    registry_info, hatalar).
+    """
+    reg, errors = load_registry(ctx, preset)
+    if reg is None or reg.error:
+        return {}, {}, set(), reg, errors
+    covered = {e.id for e in reg.entries}
+    schemes = scan_sources(ctx, exclude={reg.rel})
+    required = {p: ids for p, ids in schemes.items()
+                if p in preset.requirement_prefixes}
+    return schemes, required, covered, reg, errors
+
+
 def run(ctx) -> list[Finding]:
     findings: list[Finding] = []
     preset: Preset = ctx.preset or default_preset()
 
-    reg, errors = load_registry(ctx, preset)
+    schemes, required, covered, reg, errors = coverage(ctx, preset)
     reg_rel = reg.rel if reg else "traceability-registry.yaml"
     if reg is None or reg.error:
         findings.append(registry_missing_finding(
             reg_rel, errors or ([reg.error] if reg else [])))
         return findings
-
-    covered = {e.id for e in reg.entries}
-    # gereksinim id'leri: tüm metin kaynakları, registry hariç
-    schemes = scan_sources(ctx, exclude={reg.rel})
-    required: dict[str, set[str]] = {
-        p: ids for p, ids in schemes.items()
-        if p in preset.requirement_prefixes
-    }
 
     # kapanış: sert önekler → P0 (release blocker), uyarı önekleri → P2
     for prefix in preset.requirement_prefixes:

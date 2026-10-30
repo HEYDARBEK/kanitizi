@@ -42,11 +42,16 @@ KNOWN_LIMITATIONS = [
 
 def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
               no_llm: bool = False, preset_name: str = "generic",
-              req_prefixes: str | None = None, quiet: bool = False) -> dict:
+              req_prefixes: str | None = None, quiet: bool = False,
+              draft_registry: bool = False, compare: str | None = None,
+              brand: str = "") -> dict:
     """Bir denetim koşumu yürütür ve sonuç özeti döner.
 
     Dönen sözlük: run_id, out_dir, manifest (RunManifest), findings.
     Hedef pakete asla yazılmaz; tüm çıktı out/<run_id>/ altındadır.
+    draft_registry: eksik gereksinimler için T1 onaylı kayıt taslağı
+    üretir (yalnız çıktı klasörüne). compare: önceki koşum kimliği —
+    yeni/çözülen bulgu farkı raporlanır. brand: white-label etiketi.
     """
     t_start = time.perf_counter()
     started_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -104,6 +109,44 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
 
     out_dir = out_root / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # v2 — kayıt taslağı (T1: yalnız çıktıya; hedefe asla)
+    draft_info = None
+    if draft_registry:
+        from .draft import build_draft
+        draft_result = build_draft(ctx, preset, run_id)
+        if draft_result:
+            draft_text, draft_info = draft_result
+            (out_dir / "registry-draft.yaml").write_text(
+                draft_text, encoding="utf-8")
+            draft_info = {**draft_info,
+                          "path": str(out_dir / "registry-draft.yaml")}
+
+    # v2 — önceki koşumla karşılaştırma (yeni/çözülen bulgular)
+    comparison = None
+    if compare:
+        prev_dir = out_root / compare
+        prev_file = prev_dir / "findings.jsonl"
+        if not prev_file.is_file():
+            raise ValueError(f"karşılaştırma koşumu bulunamadı: {compare}")
+        prev_keys = {json.loads(line)["check_id"] + "|" +
+                     json.loads(line)["message"]
+                     for line in prev_file.read_text(
+                         encoding="utf-8").splitlines() if line.strip()}
+        cur_keys = {f.check_id + "|" + f.message for f in findings}
+        new_items = sorted(k.split("|", 1)[1]
+                           for k in cur_keys - prev_keys)[:20]
+        resolved_items = sorted(k.split("|", 1)[1]
+                                for k in prev_keys - cur_keys)[:20]
+        comparison = {
+            "compared_run": compare,
+            "new_count": len(cur_keys - prev_keys),
+            "resolved_count": len(prev_keys - cur_keys),
+            "unchanged_count": len(cur_keys & prev_keys),
+            "new": new_items,
+            "resolved": resolved_items,
+        }
+
     with open(out_dir / "findings.jsonl", "w", encoding="utf-8") as fh:
         for f in findings:
             fh.write(json.dumps(f.to_dict(), ensure_ascii=False) + "\n")
@@ -123,6 +166,9 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
         claim_levels_note=("Check bulguları Verified (deterministik, tekrarlanabilir); "
                            "LLM özeti Observed; Accepted iddiası üretilmez."),
         preset=preset.name,
+        registry_draft=draft_info,
+        comparison=comparison,
+        brand=brand,
     )
     manifest.write(out_dir / "run_manifest.json")
     p_md, p_html = write_reports(out_dir, manifest, findings,
@@ -139,6 +185,16 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
         print(f"Salt-okunur kanıtı: "
               f"{'✅ hedef değişmedi' if readonly_ok else '❌ DOĞRULANAMADI'}")
         print(f"Kapı kararı: {verdict}")
+        if draft_info:
+            print(f"Kayıt taslağı (T1 — onay bekler): "
+                  f"{draft_info['path']} ({draft_info['missing_total']} id)")
+        if comparison:
+            print(f"Karşılaştırma ({comparison['compared_run']}): "
+                  f"+{comparison['new_count']} yeni, "
+                  f"-{comparison['resolved_count']} çözülen, "
+                  f"{comparison['unchanged_count']} değişmeyen")
+        if brand:
+            print(f"Hazırlayan: {brand}")
         print(f"Rapor: {p_md}")
         print(f"       {p_html}")
         print(f"Manifest: {out_dir / 'run_manifest.json'}")
@@ -164,15 +220,29 @@ def main(argv=None) -> int:
                          "veya yaml yolu (default: generic)")
     ap.add_argument("--req-prefixes",
                     help="Gereksinim öneklerini geçersiz kıl: ÖR 'FR,NFR,REQ'")
+    ap.add_argument("--draft-registry", action="store_true",
+                    help="Eksik gereksinimler için kayıt taslağı üret "
+                         "(T1 — yalnız çıktı klasörüne, hedefe asla)")
+    ap.add_argument("--compare", metavar="RUN_ID",
+                    help="Önceki koşumla karşılaştır: yeni/çözülen bulgular")
+    ap.add_argument("--brand", default="",
+                    help="White-label: raporda 'Hazırlayan' etiketi")
+    ap.add_argument("--fail-on-hold", action="store_true",
+                    help="Kapı kararı HOLD ise çıkış kodu 1 (CI tetikleyici)")
     args = ap.parse_args(argv)
     checks = [c.strip().upper() for c in args.checks.split(",")] \
         if args.checks else None
     try:
-        run_audit(args.target, args.out, checks, args.no_llm,
-                  args.preset, args.req_prefixes)
+        result = run_audit(args.target, args.out, checks, args.no_llm,
+                           args.preset, args.req_prefixes,
+                           draft_registry=args.draft_registry,
+                           compare=args.compare, brand=args.brand)
     except (NotADirectoryError, FileNotFoundError, ValueError) as exc:
         print(f"HATA: {exc}", file=sys.stderr)
         return 2
+    if args.fail_on_hold and result["verdict"] == "HOLD":
+        print("CI: kapı kararı HOLD — çıkış kodu 1", file=sys.stderr)
+        return 1
     return 0
 
 

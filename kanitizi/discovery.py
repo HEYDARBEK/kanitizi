@@ -15,7 +15,7 @@ import yaml
 from . import office
 from .presets import Preset
 
-TEXT_SUFFIXES = (".md", ".txt", ".docx", ".xlsx", ".csv")
+TEXT_SUFFIXES = (".md", ".txt", ".docx", ".xlsx", ".csv", ".reqif")
 
 
 class TargetContext:
@@ -81,7 +81,7 @@ class TargetContext:
             low = rel.lower()
             if low.endswith((".md", ".txt")):
                 self._lines_cache[rel] = self.read_lines(rel)
-            elif low.endswith((".docx", ".xlsx", ".csv")):
+            elif low.endswith((".docx", ".xlsx", ".csv", ".reqif")):
                 try:
                     self._lines_cache[rel] = office.text_lines_for(self.root / rel)
                 except office.OfficeParseError as exc:

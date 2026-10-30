@@ -1,0 +1,9 @@
+version: "0.1.0"
+status: demo; kalan gereksinimler release blocker.
+requirements:
+  - id: REQ-101
+    design: [DES-201]
+    contract: [C-201]
+    tests: [TC-201]
+    evals: [E-201]
+    evidence: [EV-201]

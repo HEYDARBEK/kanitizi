@@ -37,6 +37,10 @@ def _markdown(m: RunManifest, findings: list[Finding],
     lines = [
         f"# Kanıtİzi Denetim Raporu — {m.run_id}",
         "",
+    ]
+    if getattr(m, "brand", ""):
+        lines += [f"> Hazırlayan: **{m.brand}** (white-label)", ""]
+    lines += [
         "| Alan | Değer |",
         "|---|---|",
         f"| Hedef | `{m.target_path}` |",
@@ -81,6 +85,35 @@ def _markdown(m: RunManifest, findings: list[Finding],
             if f.remedy:
                 lines.append(f"  - Öneri: {f.remedy}")
         lines.append("")
+    draft = getattr(m, "registry_draft", None)
+    if draft:
+        by_prefix = ", ".join(f"{p}: {n}" for p, n in
+                              sorted(draft.get("by_prefix", {}).items()))
+        lines += [
+            "## Kayıt taslağı (T1 — insan onayı bekler)",
+            "",
+            f"- Dosya: `{draft.get('path', 'registry-draft.yaml')}`",
+            f"- Eksik gereksinim: {draft.get('missing_total', '?')} ({by_prefix})",
+            f"- {draft.get('approval', '')}",
+            "- Araç hedef pakete hiçbir koşulda yazmaz; taslağın registry'ye "
+            "uygulanması kayıtlı insan onayı (D19) ile elle yapılır.",
+            "",
+        ]
+    comp = getattr(m, "comparison", None)
+    if comp:
+        lines += [
+            f"## Önceki koşumla karşılaştırma (`{comp['compared_run']}`)",
+            "",
+            f"**+{comp['new_count']} yeni · -{comp['resolved_count']} çözülen · "
+            f"{comp['unchanged_count']} değişmeyen**",
+            "",
+        ]
+        if comp.get("new"):
+            lines += ["Yeni bulgular:"] + \
+                     [f"- ➕ {t[:160]}" for t in comp["new"]] + [""]
+        if comp.get("resolved"):
+            lines += ["Çözülen bulgular:"] + \
+                     [f"- ✅ {t[:160]}" for t in comp["resolved"]] + [""]
     lines += [
         "## İddia seviyeleri (D18)",
         "",
@@ -172,6 +205,7 @@ def _html(m: RunManifest, findings: list[Finding],
 <title>Kanıtİzi Raporu — {e(m.run_id)}</title>
 <style>{_HTML_CSS}</style></head><body>
 <h1>Kanıtİzi Denetim Raporu</h1>
+{f'<p>Hazırlayan: <b>{e(m.brand)}</b> (white-label)</p>' if getattr(m,'brand','') else ''}
 <p><code>{e(m.run_id)}</code> · araç v{e(m.tool_version)}</p>
 <div class="verdict-{e(m.verdict)}">KAPI KARARI: {e(m.verdict)}</div>
 <table class="meta"><tbody>{rows_meta}</tbody></table>
@@ -182,6 +216,8 @@ def _html(m: RunManifest, findings: list[Finding],
 <table><tr><th>Check</th><th>Ad</th><th>Durum</th><th>Bulgu</th><th>Süre</th></tr>
 {check_rows}</table>
 {''.join(fblocks)}
+{_draft_html(m, e)}
+{_comp_html(m, e)}
 <h2>İddia seviyeleri (D18)</h2>
 <p>Tüm check bulguları <b>Verified</b> (deterministik, tekrarlanabilir).
 Yönetici özeti {'<b>Observed</b>' if agent_mode=='llm' else 'şablon'}.
@@ -190,6 +226,32 @@ Bu rapor <b>Accepted</b> iddiası içermez.</p>
 <footer>Kanıt dosyaları: findings.jsonl · run_manifest.json ·
 hedef hash öncesi/sonrası manifest içinde.</footer>
 </body></html>"""
+
+
+def _draft_html(m: RunManifest, e) -> str:
+    d = getattr(m, "registry_draft", None)
+    if not d:
+        return ""
+    by_prefix = ", ".join(f"{p}: {n}" for p, n in
+                          sorted(d.get("by_prefix", {}).items()))
+    return (f"<h2>Kayıt taslağı <span class='badge P1'>T1 — insan onayı bekler</span></h2>"
+            f"<p>Dosya: <code>{e(str(d.get('path', 'registry-draft.yaml')))}</code> · "
+            f"eksik gereksinim: <b>{d.get('missing_total', '?')}</b> ({e(by_prefix)})<br>"
+            f"{e(str(d.get('approval', '')))} — araç hedef pakete hiçbir koşulda yazmaz; "
+            f"uygulama kayıtlı insan onayı (D19) ile elle yapılır.</p>")
+
+
+def _comp_html(m: RunManifest, e) -> str:
+    c = getattr(m, "comparison", None)
+    if not c:
+        return ""
+    new_l = "".join(f"<li>➕ {e(t[:160])}</li>" for t in c.get("new", []))
+    res_l = "".join(f"<li>✅ {e(t[:160])}</li>" for t in c.get("resolved", []))
+    return (f"<h2>Önceki koşumla karşılaştırma (<code>{e(str(c['compared_run']))}</code>)</h2>"
+            f"<p><b>+{c['new_count']} yeni · -{c['resolved_count']} çözülen · "
+            f"{c['unchanged_count']} değişmeyen</b></p>"
+            + (f"<b>Yeni bulgular:</b><ul>{new_l}</ul>" if new_l else "")
+            + (f"<b>Çözülen bulgular:</b><ul>{res_l}</ul>" if res_l else ""))
 
 
 def write_index(out_root) -> "Path | None":

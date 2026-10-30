@@ -41,6 +41,8 @@ class ServeSmokeTests(unittest.TestCase):
         self.assertEqual(r.status, 200)
         self.assertIn("Kanıtİzi", body)
         self.assertIn("Hedef klasör", body)
+        self.assertIn("Hazırlayan (white-label)", body)   # v3: marka alanı
+        self.assertIn("P0 seyri", body)                    # v3: trend görünümü
 
     def test_run_via_form_redirects_to_report(self):
         data = ("target=" + str(MINI_GOOD).replace("\\", "/")

@@ -10,6 +10,7 @@ klasör salt-okunur denetlenir; rapor tarayıcıda gösterilir.
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import re
 import urllib.parse
@@ -95,6 +96,7 @@ class Handler(BaseHTTPRequestHandler):
         preset = form.get("preset", ["generic"])[0] or "generic"
         checks = form.get("checks", None)
         no_llm = form.get("llm", ["off"])[0] != "on"
+        brand = (form.get("brand", [""])[0] or "").strip()[:80]
         if not target:
             self._send_html(_page("Kanıtİzi", 
                 "<div class='msg'>Hedef klasör yolu gerekli.</div>"
@@ -108,7 +110,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             result = run_audit(target, str(self.out_root),
                                checks=checks, no_llm=no_llm,
-                               preset_name=preset, quiet=True)
+                               preset_name=preset, quiet=True,
+                               draft_registry=True, brand=brand)
         except Exception as exc:
             self._send_html(_page("Kanıtİzi",
                 f"<div class='msg'>Koşum hatası: {type(exc).__name__}: {exc}</div>"
@@ -128,6 +131,16 @@ class Handler(BaseHTTPRequestHandler):
             f"name='checks' value='{cid}' checked> {cid}</label>"
             for cid in ALL_CHECKS)
         runs = self._runs()
+        e = html.escape
+        by_target: dict = {}
+        for r in runs:
+            by_target.setdefault(r.get("target_path", "?"), []).append(r)
+        trend_rows = "".join(
+            f"<tr><td><code>{e(str(t))}</code></td><td>{len(rs)}</td>"
+            f"<td><span class='verdict-{e(str(rs[0].get('verdict', '')))}'>"
+            f"{e(str(rs[0].get('verdict', '')))}</span></td>"
+            f"<td>{' → '.join(str(x.get('findings_by_priority', {}).get('P0', 0)) for x in reversed(rs[-8:]))}</td></tr>"
+            for t, rs in sorted(by_target.items()))
         rows = "".join(
             f"<tr><td><a href='/report/{r['run_id']}'>{r['run_id']}</a></td>"
             f"<td>{r.get('started_at', '')}</td>"
@@ -145,6 +158,9 @@ class Handler(BaseHTTPRequestHandler):
      placeholder='C:\\\\Users\\\\...\\\\paket-klasoru' required></label></p>
   <p><label>Ön ayar: <select name='preset'>{preset_opts}</select></label>
      &nbsp; <label><input type='checkbox' name='llm' value='on'> LLM özeti (Observed)</label></p>
+  <p><label>Hazırlayan (white-label):
+     <input type='text' name='brand' maxlength='80'
+     placeholder='ÖR: ACME Kalite Danışmanlık'></label></p>
   <p>Kontroller: {check_boxes}</p>
   <p><button type='submit'>Denetimi Çalıştır</button>
      <small style='color:#888'>&nbsp;hedef pakete yazılmaz (salt-okunur)</small></p>
@@ -152,6 +168,9 @@ class Handler(BaseHTTPRequestHandler):
 <h2>Geçmiş koşumlar ({len(runs)})</h2>
 <table><tr><th>Koşum</th><th>Başlangıç</th><th>Hedef</th>
 <th>Karar</th><th>Bulgu</th><th>Ajan</th><th>Ön ayar</th></tr>{rows}</table>
+<h2>P0 seyri (hedef başına)</h2>
+<table><tr><th>Hedef</th><th>Koşum</th><th>Son karar</th>
+<th>P0: eski → yeni</th></tr>{trend_rows}</table>
 <p style='color:#888;font-size:.85rem'>CLI eşdeğeri:
 <code>python run.py --target &lt;paket&gt;</code></p>"""
         return _page("Kanıtİzi", body)

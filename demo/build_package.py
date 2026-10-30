@@ -25,6 +25,69 @@ Denetim: `python run.py --target demo/customer-package`
 """
 
 
+REQIF_ROOT = Path(__file__).parent / "reqif-package"
+
+_REQIF = """<?xml version="1.0" encoding="UTF-8"?>
+<REQ-IF xmlns="http://www.omg.org/spec/ReqIF/2010/core" xml:id="_root">
+  <THE-HEADER><REQ-IF-HEADER><IDENTIFIER>_hdr</IDENTIFIER></REQ-IF-HEADER></THE-HEADER>
+  <CORE-CONTENT><REQ-IF-CONTENT>
+    <SPEC-OBJECT>
+      <ATTRIBUTE-VALUE-STRING>
+        <DEFINITION><ATTRIBUTE-DEFINITION-STRING IDENTIFIER="_ad1" LONG-NAME="ReqID"/></DEFINITION>
+        <THE-VALUE>REQ-101</THE-VALUE>
+      </ATTRIBUTE-VALUE-STRING>
+      <ATTRIBUTE-VALUE-STRING>
+        <DEFINITION><ATTRIBUTE-DEFINITION-STRING IDENTIFIER="_ad2" LONG-NAME="Text"/></DEFINITION>
+        <THE-VALUE>Fren uyarı lambası 100 ms içinde yanmalı</THE-VALUE>
+      </ATTRIBUTE-VALUE-STRING>
+    </SPEC-OBJECT>
+    <SPEC-OBJECT>
+      <ATTRIBUTE-VALUE-STRING>
+        <DEFINITION><ATTRIBUTE-DEFINITION-STRING IDENTIFIER="_ad1" LONG-NAME="ReqID"/></DEFINITION>
+        <THE-VALUE>REQ-102</THE-VALUE>
+      </ATTRIBUTE-VALUE-STRING>
+      <ATTRIBUTE-VALUE-STRING>
+        <DEFINITION><ATTRIBUTE-DEFINITION-STRING IDENTIFIER="_ad2" LONG-NAME="Text"/></DEFINITION>
+        <THE-VALUE>Telemetri verisi 1 Hz örneklensin</THE-VALUE>
+      </ATTRIBUTE-VALUE-STRING>
+    </SPEC-OBJECT>
+    <SPEC-OBJECT>
+      <ATTRIBUTE-VALUE-STRING>
+        <DEFINITION><ATTRIBUTE-DEFINITION-STRING IDENTIFIER="_ad1" LONG-NAME="ReqID"/></DEFINITION>
+        <THE-VALUE>REQ-103</THE-VALUE>
+      </ATTRIBUTE-VALUE-STRING>
+      <ATTRIBUTE-VALUE-STRING>
+        <DEFINITION><ATTRIBUTE-DEFINITION-STRING IDENTIFIER="_ad2" LONG-NAME="Text"/></DEFINITION>
+        <THE-VALUE>Kendini test modu başlangıçta çalışsın</THE-VALUE>
+      </ATTRIBUTE-VALUE-STRING>
+    </SPEC-OBJECT>
+  </REQ-IF-CONTENT></CORE-CONTENT>
+</REQ-IF>
+"""
+
+
+def build_reqif() -> Path:
+    """ReqIF senaryosu: gereksinimler DOORS/Jama dışa aktarımında.
+
+    Bilinçli boşluk: REQ-102 ve REQ-103 registry'de girdisiz (P0).
+    """
+    REQIF_ROOT.mkdir(parents=True, exist_ok=True)
+    (REQIF_ROOT / "requirements.reqif").write_text(_REQIF, encoding="utf-8")
+    (REQIF_ROOT / "traceability-registry.yaml").write_text(
+        "version: \"0.1.0\"\nstatus: demo; kalan gereksinimler release blocker.\n"
+        "requirements:\n"
+        "  - id: REQ-101\n    design: [DES-201]\n    contract: [C-201]\n"
+        "    tests: [TC-201]\n    evals: [E-201]\n    evidence: [EV-201]\n",
+        encoding="utf-8")
+    (REQIF_ROOT / "README.md").write_text(
+        "# ReqIF Demo Paketi — DOORS/Jama dışa aktarımı\n\n"
+        "**Version:** 1.0 · **Status:** Demo\n\n"
+        "Gereksinimler `requirements.reqif` içinde; registry YAML.\n",
+        encoding="utf-8")
+    print(f"ReqIF demo paketi üretildi: {REQIF_ROOT}")
+    return REQIF_ROOT
+
+
 def build() -> Path:
     ROOT.mkdir(parents=True, exist_ok=True)
     write_docx(ROOT / "SRS.docx",
@@ -57,3 +120,4 @@ def build() -> Path:
 
 if __name__ == "__main__":
     build()
+    build_reqif()

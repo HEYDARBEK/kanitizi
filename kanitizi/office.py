@@ -12,6 +12,7 @@ import io
 import re
 import zipfile
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 
 class OfficeParseError(Exception):
@@ -184,6 +185,34 @@ def extract_csv_text(path) -> list[str]:
             if any(c for c in row)]
 
 
+# ---------------------------------------------------------------- reqif
+def reqif_lines(path) -> list[str]:
+    """.reqif (OMG ReqIF XML) → SPEC-OBJECT başına bir satır.
+
+    DOORS/Jama dünyasına köprü: dışa aktarılan .reqif dosyalarındaki
+    gereksinim nesneleri (tanımlayıcı + metin değerleri) satıra dökülür;
+    id taraması (ids.ID_TOKEN) gerisini halleder. SPEC-OBJECT yoksa
+    ham satırlara düşer.
+    """
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError as exc:
+        raise OfficeParseError(f"reqif XML bozuk: {exc}") from exc
+    lines: list[str] = []
+    for el in root.iter():
+        if _local(el.tag) == "SPEC-OBJECT":
+            text = " ".join(t.strip() for t in el.itertext() if t.strip())
+            if text:
+                lines.append(text[:2000])
+    if not lines:
+        try:
+            raw = Path(path).read_bytes().decode("utf-8", errors="replace")
+        except OSError as exc:
+            raise OfficeParseError(f"reqif okunamadı: {exc}") from exc
+        lines = [l.strip() for l in raw.splitlines() if l.strip()]
+    return lines
+
+
 def text_lines_for(path) -> list[str]:
     """Uzantıya göre metin satırları döker (dispatcher)."""
     p = str(path).lower()
@@ -193,4 +222,6 @@ def text_lines_for(path) -> list[str]:
         return extract_xlsx_text(path)
     if p.endswith(".csv"):
         return extract_csv_text(path)
+    if p.endswith(".reqif"):
+        return reqif_lines(path)
     return []

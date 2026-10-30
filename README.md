@@ -1,6 +1,6 @@
 # Kanıtİzi — Kanıtlı İzlenebilirlik Denetçisi
 
-**Sürüm:** 0.2.0 · **Durum:** v1.5 (ticari MVP çekirdeği) — uçtan uca demo edilir
+**Sürüm:** 3.0.0 · **Durum:** v3 — v2/v3 özellikleriyle uçtan uca demo edilir
 
 Tek-ajanlı, **salt-okunur** dokümantasyon paketi denetim aracı. "Agentic AI
 System Blueprint" mühendislik disiplininden türetilmiştir: her bulgu kanıtlı,
@@ -27,6 +27,9 @@ python serve.py                # http://127.0.0.1:8765
 python run.py --target <paket> --no-llm          # yalnız deterministik çekirdek
 python run.py --target <paket> --checks C5,C6    # check alt kümesi
 python run.py --target <paket> --req-prefixes REQ,SAF   # önek geçersiz kılma
+python run.py --target <paket> --draft-registry  # v2: T1 onaylı kayıt taslağı
+python run.py --target <paket> --compare <RUN_ID>   # v2: yeni/çözülen bulgu farkı
+python run.py --target <paket> --brand "ACME Danışmanlık" --fail-on-hold  # v3 + CI
 ```
 
 Opsiyonel LLM özeti için ortam değişkenleri: `KANITIZI_LLM_BASE_URL`,
@@ -46,9 +49,10 @@ manifest'e yazılır); **bulgu kümesi asla etkilenmez**.
 | C6 | id_uniqueness | Yinelenen/sarkık (dangling) id denetimi |
 | C7 | header_meta | Version/Status başlık beyanları (md/txt/**docx**, Sürüm/Durum dahil) |
 
-## Çok biçimli destek (v1.5)
+## Çok biçimli destek
 
-- **Gereksinim dokümanları:** .md, .txt, **.docx** (paragraf + tablo)
+- **Gereksinim dokümanları:** .md, .txt, **.docx** (paragraf + tablo),
+  **.reqif** (OMG ReqIF XML — DOORS/Jama dışa aktarımları)
 - **Kayıt/izlenebilirlik matrisi:** YAML **veya** .csv / **.xlsx**
   (başlıkta `ID`/`Requirement` sütunu aranır; Design/Test/Evidence
   başlıkları eş-anlamlılarla eşlenir)
@@ -58,6 +62,26 @@ manifest'e yazılır); **bulgu kümesi asla etkilenmez**.
   özel ön ayar
 - **ID şeması algılama:** müşteri `REQ-100`/`SAF-01` yazıyorsa paketin
   kendi düzeni raporlanır (bilgi amaçlı)
+
+## v2 özellikleri
+
+- **Kayıt taslağı üretici** (`--draft-registry`): eksik gereksinimler için
+  önerilen registry girdileri. **T1 disiplini (D19):** taslak yalnızca koşum
+  çıktı klasörüne yazılır — araç hedef pakete hiçbir koşulda yazmaz;
+  uygulama kayıtlı insan onayı ile elle yapılır.
+- **ReqIF ithalatı:** DOORS/Jama dünyasından `.reqif` dışa aktarımları
+  gereksinim kaynağı olarak taranır (SPEC-OBJECT başına satır).
+- **Koşum karşılaştırma** (`--compare <RUN_ID>`): önceki koşuma göre
+  yeni / çözülen / değişmeyen bulgu farkı — regresyon takibi.
+- **CI desteği:** `--fail-on-hold` (kapı kararı HOLD → çıkış kodu 1) ve
+  `.github/workflows/audit.yml` örnek iş akışı.
+
+## v3 özellikleri
+
+- **White-label** (`--brand "X Danışmanlık"`): raporda "Hazırlayan"
+  etiketi; web arayüzünde form alanı.
+- **P0 seyri görünümü:** web arayüzünde hedef başına P0 gelişimi
+  (eski → yeni) — danışmanın müşteri paketindeki iyileşmeyi göstermesi için.
 
 ## Mimari
 
@@ -81,13 +105,15 @@ bir check çökerse koşum devam eder; hedef pakete asla yazılmaz (koşum
 ## Testler
 
 ```bash
-python -m unittest discover -s tests -v    # 35 test
+python -m unittest discover -s tests -v    # 44 test
 ```
 
 Kapsam: A1 birim (bilinen-doğru/hatalı fixture), A2 tekrarlanabilirlik,
 A3 read-only hash kanıtı, A6 çökme izolasyonu, ofis ayrıştırıcı birim
 testleri, seyrek-xlsx sütun hizası regresyonu, csv/xlsx matris senaryoları,
-ön ayar yükleyici, web arayüzü duman testi.
+ön ayar yükleyici, web arayüzü duman testi; v2/v3: kayıt taslağı (T1 +
+hedefe yazılmama kanıtı), ReqIF kapanışı ve uçtan uca, karşılaştırma
+farkları, CI çıkış kodu, marka etiketi.
 
 ## Kanıt / Teslim (D18)
 
@@ -99,8 +125,10 @@ hedef hash'leri, check sonuçları, bilinen sınırlamalar). Bulgular
 ## Demo
 
 ```bash
-python demo/build_package.py   # Word SRS + Excel matris üretir (bilinçli boşluklarla)
-python run.py --target demo/customer-package --preset iso26262
+python demo/build_package.py   # Word SRS + Excel matris + ReqIF paketi üretir
+python run.py --target demo/customer-package --preset iso26262 \
+  --draft-registry --brand "ACME Kalite Danışmanlık"
+python run.py --target demo/reqif-package        # DOORS/Jama senaryosu
 ```
 
 Bilinçli boşluklar: REQ-004/005/006 matriste yok (P0), REQ-003'ün test
@@ -109,6 +137,8 @@ yok, README'de kırık link.
 
 ## Yol haritası
 
-- v2: onaylı kayıt taslağı üretimi (T1 — çıktıya yazılır, hedefe asla;
-  insan onayı ile uygulanır), e-posta tetikleme, ReqIF ithalatı
-- v3: danışman white-label, ekip aboneliği
+- E-posta tetikleme (dış SMTP hesabı gerektirir — yerel araç için bilinçli
+  olarak kapsam dışı)
+- ReqIF yazma (ithalat yapıldı; girdi taslağını .reqif olarak dışa aktarma)
+- Paketleme ve dağıtım (pip/tek-dosya çalıştırılabilir), lisans kararı
+- Merkezi çok-kullanıcı abonelik (ayrı sunucu ürünü olarak değerlendirilecek)
