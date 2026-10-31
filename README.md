@@ -1,12 +1,14 @@
 # Kanıtİzi — Kanıtlı İzlenebilirlik Denetçisi
 
-**Sürüm:** 4.0.0 · **Durum:** Web MVP (v4) + CLI — uçtan uca testli
+**Sürüm:** 4.3.0 · **Durum:** Web uygulaması + CLI, standart profil
+kataloğu — uçtan uca testli (142/142)
 
 Tek-ajanlı, **salt-okunur** dokümantasyon paketi denetim aracı. "Agentic AI
 System Blueprint" mühendislik disiplininden türetilmiştir: her bulgu kanıtlı,
 her iddia seviyelidir (`Verified`/`Observed`), her koşum bir D18 teslim
 manifestı üretir. Ticari yön: izlenebilirlik denetimi pazarı (ISO 26262 /
-IEC 62304 / DO-178C tabi küçük tedarikçiler ve danışmanlar) için çekirdek.
+IEC 62304 / DO-178C / 29148 / 14971 / 21434 / 61508 / 29119 tabi tedarikçiler
+ve danışmanlar) için çekirdek.
 
 **Minimal bağımlılık** — çekirdek Python stdlib; ofis ayrıştırma
 (.docx/.xlsx/.reqif, zipfile + ElementTree) tamamen stdlib. Yalnızca iki
@@ -207,3 +209,16 @@ yok, README'de kırık link.
 - ReqIF yazma (ithalat yapıldı; girdi taslağını .reqif olarak dışa aktarma)
 - Paketleme ve dağıtım (pip/tek-dosya çalıştırılabilir), lisans kararı
 - Merkezi çok-kullanıcı abonelik (ayrı sunucu ürünü olarak değerlendirilecek)
+
+## Ürün materyalleri
+
+- **Tanıtım sitesi (statik):** `site/index.html` — landing page,
+  ekran galerisi, örnek rapor. Yerelden `python -m http.server -d site`
+  ile gezilebilir; dağıtım için herhangi bir statik sunucu.
+- **Örnek denetim raporu:** `site/assets/sample-report.html` (gerçek
+  koşumdan; HOLD + P0 bulgulu).
+- **Ürün kimliği ve konumlandırma kanonu:** `docs/PRODUCT.md`.
+- **Kullanım kılavuzu:** `docs/USER-GUIDE.md`.
+- **Pilot sunum metni:** `docs/PILOT-PITCH.md` · **Demo betiği:**
+  `docs/DEMO-SCRIPT.md`.
+- **Dağıtım rehberi:** `docs/DEPLOYMENT.md`.

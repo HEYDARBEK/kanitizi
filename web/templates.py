@@ -26,7 +26,15 @@ def page(title: str, body: str, user: dict | None = None,
                 '<a href="/audit-log">Denetim kaydı</a>')
         nav = f"""
 <nav class="topnav">
-  <a class="brand" href="/projects">Kanıtİzi</a>
+  <a class="brand" href="/projects" aria-label="Kanıtİzi ana sayfa">
+    <svg class="logo" viewBox="0 0 64 24" aria-hidden="true">
+      <line x1="11" y1="12" x2="49" y2="12" stroke="currentColor" stroke-width="2" opacity=".35"/>
+      <circle cx="6" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="22" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="38" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="54" cy="12" r="7" fill="#0e9384"/>
+      <path d="M50.9 12l2.2 2.2 4-4.4" stroke="#fff" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg><span>Kanıtİzi</span></a>
   <div class="nav-right">
     {admin_links}
     <span class="nav-org" title="Organizasyon">{e(user['org_name'])}
@@ -58,8 +66,19 @@ denetimler salt-okunur · raporlar Verified/Observed iddia seviyeleriyle</footer
 
 def login_page(error: str = "", email: str = "") -> bytes:
     return page("Giriş", f"""
-<div class="card card-narrow">
-<h1>Giriş</h1>
+<div class="card card-narrow login-card">
+<div class="login-brand">
+  <svg viewBox="0 0 64 24" aria-hidden="true">
+    <line x1="11" y1="12" x2="49" y2="12" stroke="#16232e" stroke-width="2" opacity=".3"/>
+    <circle cx="6" cy="12" r="4.5" fill="none" stroke="#16232e" stroke-width="2"/>
+    <circle cx="22" cy="12" r="4.5" fill="none" stroke="#16232e" stroke-width="2"/>
+    <circle cx="38" cy="12" r="4.5" fill="none" stroke="#16232e" stroke-width="2"/>
+    <circle cx="54" cy="12" r="7" fill="#0e9384"/>
+    <path d="M50.9 12l2.2 2.2 4-4.4" stroke="#fff" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div><h1>Giriş</h1>
+  <p class="muted small login-tag">Kanıtlı izlenebilirlik denetçisi</p></div>
+</div>
 <form method="post" action="/login">
   <label>E-posta<input type="email" name="email" required
     value="{e(email)}" autofocus></label>

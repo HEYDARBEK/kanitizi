@@ -1,7 +1,7 @@
 /* Kanıtİzi Web — profesyonel arayüz (harici bağımlılık yok) */
 :root{
-  --fg:#1a1f2e; --muted:#6b7280; --accent:#3a5a8c; --accent-dark:#2c4670;
-  --bg:#f4f5f8; --card:#ffffff; --border:#e2e5eb;
+  --fg:#16232e; --muted:#5c6b78; --accent:#0e9384; --accent-dark:#0b7568;
+  --bg:#f7f9fa; --card:#ffffff; --border:#e3e8ec; --ink:#0d2b3e;
   --ok:#1e8449; --hold:#c0392b; --run:#b7950b;
 }
 *{box-sizing:border-box}
@@ -13,15 +13,19 @@ a:hover{text-decoration:underline}
 .footer{max-width:1080px;margin:0 auto;padding:14px 24px;color:var(--muted);
   font-size:.78rem;border-top:1px solid var(--border)}
 
-/* üst gezinme */
+/* üst gezinme — gece mavisi ürün bandı */
 .topnav{display:flex;justify-content:space-between;align-items:center;
-  background:var(--card);border-bottom:1px solid var(--border);
+  background:var(--ink);border-bottom:3px solid var(--accent);
   padding:10px 24px;position:sticky;top:0;z-index:5}
-.brand{font-weight:800;font-size:1.15rem;color:var(--accent);letter-spacing:.3px}
+.brand{display:inline-flex;align-items:center;gap:9px;font-weight:800;
+  font-size:1.15rem;color:#fff;letter-spacing:.3px}
+.brand:hover{text-decoration:none}
+.brand .logo{height:20px;width:53px;color:#fff;flex:none}
 .nav-right{display:flex;align-items:center;gap:14px}
-.nav-org{font-weight:600}
-.nav-org small{color:var(--muted);font-weight:400}
-.nav-user{color:var(--muted);font-size:.85rem}
+.nav-org{font-weight:600;color:#e8eef3}
+.nav-org small{color:#9db1bd;font-weight:400}
+.nav-user{color:#9db1bd;font-size:.85rem}
+.nav-right a{color:#cfe6e2}
 .inline{display:inline}
 
 /* kartlar ve ızgara */
@@ -109,3 +113,10 @@ input[type=file]{margin-top:4px;font-size:.88rem}
 .f-ev{color:var(--muted);font-size:.84rem;margin-top:4px}
 .f-loc{font-family:Consolas,monospace;font-size:.8rem;background:#eef1f7;
   padding:1px 6px;border-radius:4px}
+
+/* giriş kartı marka bloğu */
+.login-card{margin-top:64px}
+.login-brand{display:flex;gap:14px;align-items:center;margin-bottom:14px}
+.login-brand svg{width:56px;height:21px;flex:none}
+.login-brand h1{margin:0}
+.login-tag{margin:2px 0 0}

@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kanıtİzi — Kanıtlı İzlenebilirlik Denetçisi</title>
+<meta name="description" content="Mühendislik doküman paketlerinizi salt-okunur denetleyip her gereksinimin tasarım–test–kanıt bağlantısıyla kapanıp kapanmadığını doğrulayan izlenebilirlik denetçisi. Release'e kanıtlı OK/HOLD kapı kararı.">
+<style>
+:root{
+  --ink:#0d2b3e; --ink-2:#123a52; --teal:#0e9384; --teal-dark:#0b7568;
+  --paper:#f7f9fa; --card:#ffffff; --border:#e3e8ec; --fg:#16232e;
+  --muted:#5c6b78; --ok:#1e8449; --hold:#c0392b; --p1:#d35400; --p2:#b7950b;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+  color:var(--fg);background:var(--paper);font-size:16px;line-height:1.6}
+a{color:var(--teal-dark);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3{line-height:1.25;color:var(--ink)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+section{padding:64px 0}
+.section-head{max-width:720px;margin:0 auto 36px;text-align:center}
+.section-head h2{font-size:1.7rem;margin:0 0 10px}
+.section-head p{color:var(--muted);margin:0}
+.kicker{display:inline-block;font-size:.78rem;font-weight:700;letter-spacing:1.4px;
+  text-transform:uppercase;color:var(--teal-dark);margin-bottom:8px}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:50;background:var(--ink);
+  border-bottom:3px solid var(--teal)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;
+  height:58px}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:800;
+  font-size:1.15rem;color:#fff;letter-spacing:.3px}
+.brand:hover{text-decoration:none}
+.brand svg{height:20px;width:53px;color:#fff}
+.nav-links{display:flex;gap:22px;align-items:center}
+.nav-links a{color:#cfe6e2;font-size:.92rem;font-weight:600}
+.nav-links a:hover{color:#fff;text-decoration:none}
+.btn{display:inline-block;background:var(--teal);color:#fff;border:none;
+  border-radius:6px;padding:11px 22px;font-size:.95rem;font-weight:700;
+  cursor:pointer;text-align:center}
+.btn:hover{background:var(--teal-dark);text-decoration:none;color:#fff}
+.btn-ghost{background:transparent;color:#fff;border:1px solid #3d5a6e}
+.btn-ghost:hover{border-color:#cfe6e2;background:rgba(255,255,255,.06)}
+.btn-dark{background:var(--ink);color:#fff}
+.btn-dark:hover{background:var(--ink-2)}
+
+/* hero */
+.hero{background:linear-gradient(160deg,var(--ink) 0%,var(--ink-2) 70%,#164058 100%);
+  color:#e8eef3;padding:84px 0 0}
+.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;
+  align-items:center;padding-bottom:64px}
+.hero h1{font-size:2.35rem;margin:0 0 18px;color:#fff}
+.hero .lead{font-size:1.12rem;color:#b9cad5;margin:0 0 26px;max-width:34em}
+.hero .cta-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:26px}
+.hero .proof{color:#8fa8b8;font-size:.85rem;margin:0}
+.hero .proof b{color:#cfe6e2}
+.shot-frame{background:#0a2130;border:1px solid #2c4a5e;border-radius:12px;
+  padding:10px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.shot-frame img{width:100%;display:block;border-radius:6px}
+.shot-cap{font-size:.78rem;color:#8fa8b8;text-align:center;padding:8px 4px 2px}
+
+/* güven şeridi */
+.trust{background:var(--card);border-bottom:1px solid var(--border);padding:18px 0}
+.trust .wrap{display:flex;flex-wrap:wrap;gap:10px 34px;justify-content:center;
+  font-size:.88rem;color:var(--muted)}
+.trust b{color:var(--ink)}
+
+/* kart ızgaraları */
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:22px;box-shadow:0 1px 3px rgba(20,30,60,.05)}
+.card h3{margin:0 0 8px;font-size:1.02rem}
+.card p{margin:0;color:var(--muted);font-size:.92rem}
+.card .num{display:inline-flex;width:34px;height:34px;border-radius:50%;
+  background:var(--teal);color:#fff;font-weight:800;align-items:center;
+  justify-content:center;margin-bottom:12px}
+.icon-chip{display:inline-flex;width:38px;height:38px;border-radius:9px;
+  background:#e6f4f2;color:var(--teal-dark);align-items:center;
+  justify-content:center;font-size:1.1rem;margin-bottom:12px}
+
+/* tablolar */
+table.tbl{width:100%;border-collapse:collapse;background:var(--card);
+  border:1px solid var(--border);border-radius:10px;overflow:hidden;
+  font-size:.9rem}
+.tbl th{text-align:left;color:var(--muted);font-weight:700;font-size:.75rem;
+  text-transform:uppercase;letter-spacing:.5px;background:#f0f4f6;
+  padding:10px 14px}
+.tbl td{padding:10px 14px;border-top:1px solid var(--border);vertical-align:top}
+.badge{display:inline-block;padding:2px 10px;border-radius:10px;
+  font-size:.72rem;font-weight:700;color:#fff}
+.b-ok{background:var(--ok)} .b-hold{background:var(--hold)}
+.b-mut{background:#7f8c9a} .b-part{background:var(--p2)}
+.yes{color:var(--ok);font-weight:700} .no{color:var(--muted)}
+td .pill{display:inline-block;background:#eef1f7;border-radius:5px;
+  padding:1px 8px;font-size:.8rem;margin:1px 2px 1px 0;font-family:Consolas,monospace}
+
+/* galeri */
+.gallery{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+figure.shot{margin:0;background:var(--card);border:1px solid var(--border);
+  border-radius:10px;overflow:hidden}
+figure.shot img{width:100%;display:block;border-bottom:1px solid var(--border)}
+figure.shot figcaption{padding:10px 14px;font-size:.85rem;color:var(--muted)}
+figure.shot figcaption b{color:var(--ink)}
+
+/* rapor bandı */
+.report-band{background:var(--ink);color:#e8eef3}
+.report-band .section-head h2,.report-band h2{color:#fff}
+.report-band .inner{display:grid;grid-template-columns:1.1fr .9fr;gap:36px;
+  align-items:center}
+.report-band .finding{background:#0a2130;border:1px solid #2c4a5e;
+  border-left:4px solid var(--hold);border-radius:8px;padding:14px 16px;
+  font-size:.88rem;margin-top:12px}
+.report-band .finding .fid{color:#f2b8b2;font-weight:700}
+.report-band .finding .fmsg{color:#fff;font-weight:600}
+.report-band .finding .fev{color:#8fa8b8;font-size:.8rem;margin-top:4px}
+.report-band a.btn{margin-top:6px}
+
+/* karşılaştırma */
+.vs-note{font-size:.85rem;color:var(--muted);margin-top:10px;text-align:center}
+
+/* fiyat/modeller */
+.models{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.model{background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:20px;display:flex;flex-direction:column}
+.model.hot{border:2px solid var(--teal);box-shadow:0 6px 22px rgba(14,147,132,.16)}
+.model h3{margin:0 0 4px;font-size:1rem}
+.model .tag{font-size:.78rem;color:var(--teal-dark);font-weight:700;
+  text-transform:uppercase;letter-spacing:.8px}
+.model ul{margin:10px 0 0;padding-left:18px;color:var(--muted);
+  font-size:.87rem;flex:1}
+.model ul li{margin:4px 0}
+.price-note{text-align:center;color:var(--muted);font-size:.85rem;margin-top:16px}
+
+/* dürüstlük */
+.honesty{background:#fff8e6;border:1px solid #f0dfa8;border-radius:10px;
+  padding:20px 24px;max-width:840px;margin:0 auto}
+.honesty h3{margin:0 0 8px;font-size:1rem;color:#8a5b00}
+.honesty p{margin:0;font-size:.9rem;color:#6b5310}
+
+/* sss */
+.faq{max-width:760px;margin:0 auto}
+.faq details{background:var(--card);border:1px solid var(--border);
+  border-radius:8px;margin:10px 0;padding:0 18px}
+.faq summary{padding:14px 0;font-weight:600;cursor:pointer}
+.faq p{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+
+/* footer */
+footer{background:var(--ink);color:#9db1bd;padding:36px 0;
+  border-top:3px solid var(--teal);font-size:.85rem}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+footer a{color:#cfe6e2}
+
+@media(max-width:900px){
+  .hero .wrap{grid-template-columns:1fr;padding-bottom:40px}
+  .hero h1{font-size:1.8rem}
+  .grid-3,.grid-2,.gallery{grid-template-columns:1fr}
+  .models{grid-template-columns:1fr 1fr}
+  .report-band .inner{grid-template-columns:1fr}
+  .nav-links a:not(.btn){display:none}
+}
+@media(max-width:560px){.models{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap">
+    <a class="brand" href="#" aria-label="Kanıtİzi">
+      <svg viewBox="0 0 64 24" aria-hidden="true">
+        <line x1="11" y1="12" x2="49" y2="12" stroke="currentColor" stroke-width="2" opacity=".35"/>
+        <circle cx="6" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle cx="22" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle cx="38" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle cx="54" cy="12" r="7" fill="#0e9384"/>
+        <path d="M50.9 12l2.2 2.2 4-4.4" stroke="#fff" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg><span>Kanıtİzi</span>
+    </a>
+    <div class="nav-links">
+      <a href="#nasil">Nasıl çalışır</a>
+      <a href="#ozellikler">Özellikler</a>
+      <a href="#standartlar">Standartlar</a>
+      <a href="#demo">Ekranlar</a>
+      <a href="#modeller">Erişim</a>
+      <a class="btn" href="#iletisim">Pilot başvurusu</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Her gereksinimin kanıtı var mı?<br>Kanıtİzi cevaplar.</h1>
+      <p class="lead">Mühendislik doküman paketinizi <b>salt-okunur</b> denetler;
+      her gereksinimin tasarım–test–kanıt bağlantısıyla kapanıp kapanmadığını
+      doğrular ve release kararına <b>kanıtlı bir kapı kararı</b> (OK / HOLD)
+      üretir. Paketiniz dokunulmadan, dakikalar içinde.</p>
+      <div class="cta-row">
+        <a class="btn" href="#demo">Ürün ekranlarını gör</a>
+        <a class="btn btn-ghost" href="assets/sample-report.html">Örnek denetim raporu</a>
+      </div>
+      <p class="proof"><b>9 standart profili</b> · ISO 26262 · IEC 62304 ·
+      DO-178C · ISO/IEC/IEEE 29148 · ISO 14971 · ISO/SAE 21434 · IEC 61508 ·
+      ISO/IEC/IEEE 29119</p>
+    </div>
+    <div>
+      <div class="shot-frame">
+        <img src="assets/img/04-run.png" alt="Kanıtİzi denetim sonuç ekranı — HOLD kapı kararı ve kanıtlı bulgular">
+        <div class="shot-cap">Gerçek ürün ekranı: kapı kararı HOLD — 10 kanıtlı bulgu, dosya ve satır bazında</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="trust">
+  <div class="wrap">
+    <span><b>Salt-okunur:</b> hedef pakete tek bayt yazılmaz</span>
+    <span><b>SHA-256</b> özeti her koşumda öncesi/sonrası doğrulanır</span>
+    <span><b>142 otomatik test</b> ile sürdürülen çekirdek</span>
+    <span><b>Deterministik</b> bulgular — iddia seviyeleri: Verified / Observed</span>
+    <span>Kurulum: <b>tek Python süreci</b>, iki hafif paket</span>
+  </div>
+</div>
+
+<section id="problem">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="kicker">Problem</span>
+      <h2>Release eşiğinde izlenebilirlik hâlâ elle doğrulanıyor</h2>
+      <p>Fonksiyonel güvenlik, medikal ve havacılık tabi ekiplerin çoğunda
+      izlenebilirlik matrisi bir Excel dosyasıdır — ve kapanış hataları en
+      geç denetim gününde ortaya çıkar.</p>
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <div class="icon-chip">⚠</div>
+        <h3>Kaçan satırlar</h3>
+        <p>300 gereksinimlik bir pakette hangi REQ'in test ve kanıt
+        bağlantısı eksik, elle takip edilemez. Kayıp satır release
+        sonrası bulunur.</p>
+      </div>
+      <div class="card">
+        <div class="icon-chip">✂</div>
+        <h3>Sarkık referanslar</h3>
+        <p>Registry'de duran test id'si hiçbir dokümanda yok; kanıt
+        hücresi boş; aynı id iki yerde. Bunlar olgunun kanıtı değil,
+        varsayımıdır.</p>
+      </div>
+      <div class="card">
+        <div class="icon-chip">✍</div>
+        <h3>Elle yazılan raporlar</h3>
+        <p>Denetçi ve danışman raporu elle derler. "Nelere dayandın?"
+        sorusu cevapsız kalır; iki denetçi iki farklı sonuç çıkarır.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="nasil" style="background:var(--card);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="kicker">Çözüm</span>
+      <h2>Dört adımda kanıtlı kapı kararı</h2>
+      <p>Kanıtİzi sürecinizi değiştirmez; var olan paketinizin üzerinden
+      geçer ve rapor üretir. Dokümanlarınız Word, Excel, Markdown veya
+      ReqIF olabilir.</p>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="num">1</div>
+        <h3>Paketi yükleyin</h3>
+        <p>Mevcut doküman paketinizi olduğu gibi zip olarak yükleyin —
+        ya da CLI ile klasörü gösterin. Araç pakete asla yazmaz.</p></div>
+      <div class="card"><div class="num">2</div>
+        <h3>Profil(ler)i seçin</h3>
+        <p>ISO 26262, IEC 62304, DO-178C, 29148, 14971, 21434, 61508,
+        29119… Tek denetimde birden çok standart birlikte seçilebilir.</p></div>
+      <div class="card"><div class="num">3</div>
+        <h3>Denetim koşsun</h3>
+        <p>7 deterministik kontrol (C1–C7) paketi tarar: şema, çapraz
+        referans, link, izlenebilirlik kapanışı, id benzersizliği,
+        başlık disiplini. Web arayüzü veya CI.</p></div>
+      <div class="card"><div class="num">4</div>
+        <h3>Kapı kararı ve rapor</h3>
+        <p>P0 bulgu varsa karar HOLD. HTML/Markdown rapor, JSON bulgu
+        listesi, koşum manifestı ve kayıt taslağı dakikalar içinde
+        elinizde.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="ozellikler">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="kicker">Yetenekler</span>
+      <h2>İzlenebilirlik denetimi, ucundan ucuna</h2>
+    </div>
+    <div class="grid-3">
+      <div class="card"><div class="icon-chip">🔗</div>
+        <h3>Kanıt kapanışı (C5)</h3>
+        <p>Her gereksinimin registry'de tasarım, test ve kanıt bağlantıları
+        kapanmış mı? Eksik girdi, boş bağlantı alanı ve sarkık referans
+        bulgu olur — dosya ve satır kanıtıyla.</p></div>
+      <div class="card"><div class="icon-chip">🚪</div>
+        <h3>Kalite kapısı</h3>
+        <p>P0 bulgu → kapı kararı HOLD. <span class="pill">--fail-on-hold</span>
+        ile CI hattınızda koşar; release notlarına "hangi gereksinimler
+        kapanmadı" listesi kanıtla girer.</p></div>
+      <div class="card"><div class="icon-chip">📚</div>
+        <h3>Çoklu standart profili</h3>
+        <p>9 tam destekli profil, tek denetimde çoklu seçim. Her profil
+        gereksinim kimlik kalıplarını ve zorunlu iz alanlarını standartın
+        pratiğine göre uyarlar.</p></div>
+      <div class="card"><div class="icon-chip">🔒</div>
+        <h3>Salt-okunur + şeffaf</h3>
+        <p>Hedef paketin SHA-256 özeti koşum öncesi ve sonrası
+        doğrulanır, manifest'a yazılır. Müşteri klasörünüze tek bayt
+        girmez — bağımsız denetim için güven temeli.</p></div>
+      <div class="card"><div class="icon-chip">🧾</div>
+        <h3>Kayıt taslağı</h3>
+        <p>Eksik gereksinimler için onaya hazır registry taslağı üretir
+        (yalnız çıktı klasörüne) — kapanış işini hızlandırır, hedefi
+        yine de değiştirmez.</p></div>
+      <div class="card"><div class="icon-chip">🏷</div>
+        <h3>White-label + karşılaştırma</h3>
+        <p>Raporlar kendi markanızla çıkar. Ardışık koşumlar arasındaki
+        yeni/çözülen bulgu farkı otomatik derlenir.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="standartlar" style="background:var(--card);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="kicker">Standart kataloğu</span>
+      <h2>Tam destekli profiller</h2>
+      <p>Her profil, o standardın sektördeki ortak izlenebilirlik pratiğine
+      göre gereksinim kimlik kalıplarını ve kanıt beklentilerini tanımlar.
+      Standart metinleri ürün içinde içerilmez; profiller yapısal denetim
+      yapar — uygunluk beyanı üretmez.</p>
+    </div>
+    <table class="tbl">
+      <tr><th>Profil</th><th>Standart</th><th>Baskı</th><th>Alan</th></tr>
+      <tr><td><span class="pill">iso26262</span></td><td>ISO 26262 — Fonksiyonel güvenlik</td><td>2018 (2. baskı)</td><td>Otomotiv</td></tr>
+      <tr><td><span class="pill">iec62304</span></td><td>IEC 62304 — Medikal yazılım yaşam döngüsü</td><td>2006 (ed.1.1: 2015)</td><td>Medikal</td></tr>
+      <tr><td><span class="pill">do178c</span></td><td>DO-178C — Havacılık yazılımı</td><td>2011</td><td>Havacılık</td></tr>
+      <tr><td><span class="pill">iso29148</span></td><td>ISO/IEC/IEEE 29148 — Gereksinim mühendisliği</td><td>2018</td><td>Sektörsüz</td></tr>
+      <tr><td><span class="pill">iso14971</span></td><td>ISO 14971 — Risk yönetimi</td><td>2019</td><td>Medikal</td></tr>
+      <tr><td><span class="pill">iso21434</span></td><td>ISO/SAE 21434 — Siber güvenlik mühendisliği</td><td>2021</td><td>Otomotiv</td></tr>
+      <tr><td><span class="pill">iec61508</span></td><td>IEC 61508 — Fonksiyonel güvenlik (E/E/PE)</td><td>2010 (ed. 2)</td><td>Endüstriyel</td></tr>
+      <tr><td><span class="pill">iso29119</span></td><td>ISO/IEC/IEEE 29119 — Yazılım testi</td><td>2022 (seri)</td><td>Sektörsüz</td></tr>
+      <tr><td><span class="pill">generic</span></td><td>Genel izlenebilirlik (varsayılan)</td><td>—</td><td>Tümü</td></tr>
+    </table>
+    <p class="vs-note">Katalogda ayrıca 18 standart daha kayıtlı
+    (ISO 27001, ISO 9001, ISO 13485, ISO 42001, ASPICE, EN 50128,
+    IEC 62443… ) — doküman yapısı denetlenebilir düzeyde ikinci dalga
+    desteği için hazırlanıyor. Bir denetimde birden çok profil
+    birlikte seçilebilir: örn. <span class="pill">iso26262,iso21434</span></p>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="kicker">Ürün ekranları</span>
+      <h2>Gerçek üründen, gerçek veriden</h2>
+      <p>Aşağıdaki ekranlar ürünün çalışan Web uygulamasından alınmıştır —
+      illüstrasyon değil.</p>
+    </div>
+    <div class="gallery">
+      <figure class="shot">
+        <img src="assets/img/01-login.png" alt="Kanıtİzi giriş ekranı">
+        <figcaption><b>Giriş.</b> Kuruluş bazlı çok kullanıcılı erişim; PBKDF2
+        parola saklama, sunucu tarafı oturumlar.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/img/02-projects.png" alt="Kanıtİzi proje listesi">
+        <figcaption><b>Projeler.</b> Her kuruluş kendi proje, paket ve koşum
+        tarihine sahip; veriler kuruluşlar arasında izole.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/img/03-project.png" alt="Kanıtİzi proje sayfası — paket yükleme ve çoklu profil seçimi">
+        <figcaption><b>Proje ve yeni koşum.</b> Paket seçimi ve çoklu standart
+        profili (Ctrl ile birden çok) aynı denetimde birleştirilir.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/img/04-run.png" alt="Kanıtİzi denetim sonucu — HOLD kararı ve kanıtlı bulgular">
+        <figcaption><b>Sonuç.</b> Kapı kararı, öncelik dağılımı ve dosya/satır
+        kanıtlı bulgu listesi; tam rapor tek tıkla indirilir.</figcaption>
+      </figure>
+    </div>
+    <p style="text-align:center;margin-top:26px">
+      <a class="btn btn-dark" href="assets/sample-report.html">Örnek denetim raporunu aç (HOLD'lu, P0 bulgulu)</a>
+    </p>
+  </div>
+</section>
+
+<section class="report-band" id="rapor">
+  <div class="wrap">
+    <div class="inner">
+      <div>
+        <span class="kicker" style="color:#5fd3c4">Rapor örneği</span>
+        <h2 style="margin:0 0 12px;font-size:1.5rem">Bulgu bulgu, kanıt kanıt</h2>
+        <p style="color:#b9cad5;margin:0">Gerçek bir koşumdan alınmış örnek:
+        29148 paketinden bir gereksinimin registry girdisi eksik. Kanıtİzi
+        bunu P0 bulgu olarak raporlar ve kapı kararını HOLD yapar —
+        dosya, satır ve remedy önerisiyle.</p>
+        <a class="btn" href="assets/sample-report.html">Raporu aç</a>
+      </div>
+      <div>
+        <div class="finding">
+          <div><span class="fid">F-0001 · P0 · Verified</span> ·
+          <span class="b-hold badge">KAPITI TUTAR</span></div>
+          <div class="fmsg">İzlenebilirlik kapanışı eksik — 1 REQ maddesi
+          registry'de girdisiz: REQ-003</div>
+          <div class="fev">Kanıt: traceability-registry.yaml · kapama denetimi
+          önekleri: REQ, UR, BR, FR, NFR, SR (profil: iso29148)</div>
+        </div>
+        <div class="finding" style="border-left-color:var(--teal)">
+          <div><span class="fid" style="color:#5fd3c4">Manifest</span> ·
+          <span class="b-ok badge">SALT-OKUNUR DOĞRULANDI</span></div>
+          <div class="fmsg">Hedef paket koşum öncesi ve sonrası aynı SHA-256
+          özetinde</div>
+          <div class="fev">target_readonly_verified: true · 5 dosya ·
+          koşum 1 sn altında tamamlandı</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="kime">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="kicker">Kimin için</span>
+      <h2>Üç tip kullanıcı, üç senaryo</h2>
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <div class="icon-chip">🛡</div>
+        <h3>Fonksiyonel güvenlik ekipleri</h3>
+        <p>Otomotiv, medikal, havacılık, endüstriyel tedarikçiler.
+        Release öncegi: paketi yükleyin, 26262 + 21434 profilleriyle
+        koşun, P0'ları kapatın, HOLD→OK geçişini raporla kanıtlayın.</p>
+      </div>
+      <div class="card">
+        <div class="icon-chip">🧑‍⚖️</div>
+        <h3>Uyumluluk danışmanları</h3>
+        <p>Müşteri paketini bağımsız denetleyin; white-label raporu kendi
+        markanızla teslim edin. Salt-okunur kanıt, müşteriye verdiğiniz
+        güvenin ta kendisi.</p>
+      </div>
+      <div class="card">
+        <div class="icon-chip">⚙</div>
+        <h3>Yazılım ekipleri</h3>
+        <p>Registry kapanışını kırmızı çizgiye bağlayın: CI'da
+        <span class="pill">--fail-on-hold</span> ile her merge'de koşun;
+        izlenebilirlik borcunu sürdürülebilir tutun.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="ayrisma" style="background:var(--card);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="kicker">Konumlandırma</span>
+      <h2>ALM araçları izlenebilirliği yönetir — Kanıtİzi kanıtlar</h2>
+    </div>
+    <table class="tbl">
+      <tr><th></th><th>ALM / izlenebilirlik yönetimi<br><small style="font-weight:400">DOORS, Jama, Polarion</small></th><th>Kanıtİzi</th></tr>
+      <tr><td><b>Ne yapar</b></td><td>İzlenebilirliği yönetir; süreci araca taşır</td><td>İzlenebilirliği doğrular; kanıt denetler</td></tr>
+      <tr><td><b>Girdi</b></td><td>Her şey araca girer, araçta yaşar</td><td>Var olan paketiniz (Word/Excel/Markdown/ReqIF)</td></tr>
+      <tr><td><b>Kurulum</b></td><td class="no">Haftalar–aylar, sunucu + lisans</td><td class="yes">Dakikalar, tek süreç</td></tr>
+      <tr><td><b>Süreç etkisi</b></td><td class="no">Çalışma şeklinizi değiştirir</td><td class="yes">Değiştirmez — üstünden geçer, rapor üretir</td></tr>
+      <tr><td><b>Bağımsız denetim</b></td><td class="no">Aracın kendisi süreçlerin parçası</td><td class="yes">Salt-okunur; SHA-256 kanıtı</td></tr>
+      <tr><td><b>Model</b></td><td>Kullanıcı başına ağır lisans</td><td>Paket/rapor odaklı, hafif</td></tr>
+    </table>
+    <p class="vs-note">ALM aracınız varsa Kanıtİzi onun yerine geçmez —
+    paketin <b>dışına</b> kaçan kanıtları ve kapanışı bağımsız olarak
+    doğrular. Aracınız yoksa, sıfır süreç değişikliğiyle izlenebilirlik
+    denetimi kazanırsınız.</p>
+  </div>
+</section>
+
+<section id="modeller">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="kicker">Erişim modelleri</span>
+      <h2>Şimdi pilot, sonra ölçek</h2>
+    </div>
+    <div class="models">
+      <div class="model">
+        <span class="tag">Community</span>
+        <h3>Tek kuruluş</h3>
+        <ul>
+          <li>Self-host, sınırsız koşum</li>
+          <li>Tümüyle yerel — veri dışarı çıkmaz</li>
+          <li>Topluluk desteği</li>
+        </ul>
+      </div>
+      <div class="model hot">
+        <span class="tag">Pilot Programı · şimdi açık</span>
+        <h3>Sınırlı sayıda müşteri</h3>
+        <ul>
+          <li>Yakın kurulum + profil özelleştirme desteği</li>
+          <li>Gerçek paketlerinizle ortak değerlendirme</li>
+          <li>Karşılığında: vaka çalışması + referans</li>
+        </ul>
+      </div>
+      <div class="model">
+        <span class="tag">Professional</span>
+        <h3>Yıllık, self-host</h3>
+        <ul>
+          <li>Yedek/geri yükleme, denetim kaydı, kullanıcı yönetimi</li>
+          <li>Öncelikli destek</li>
+          <li>Sunucu sizde kalır — veri sahipliği sizde</li>
+        </ul>
+      </div>
+      <div class="model">
+        <span class="tag">Danışman</span>
+        <h3>Koltuk bazlı</h3>
+        <ul>
+          <li>White-label raporlar</li>
+          <li>Çoklu kuruluş yönetimi</li>
+          <li>Rapor başına fiyat seçeneği</li>
+        </ul>
+      </div>
+    </div>
+    <p class="price-note">Fiyat listesi pilot programı tamamlanana kadar
+    yayınlanmaz. Pilot başvurusu için aşağıdaki form bölümüne geçin.</p>
+  </div>
+</section>
+
+<section id="iletisim" style="background:var(--card);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="kicker">Pilot başvurusu</span>
+      <h2>Kendi paketinizle 30 dakikada deneyin</h2>
+      <p>Pilot programına katılmak için bize ulaşın. Paketinizden küçük bir
+      örnek yeterli; ilk denetim raporunuzun nasıl göründüğünü birlikte
+      inceleriz.</p>
+    </div>
+    <div class="honesty">
+      <h3>≈ Dürüstlük sınırlarımız</h3>
+      <p>Kanıtİzi <b>sertifikasyon veya standartlara uygunluk garantisi
+      vermez</b> — bir denetim ve danışmanlık aracıdır. Profiller standart
+      metinlerini içermez; sektörün ortak izlenebilirlik pratiğini yapısal
+      olarak denetler. Deterministik bulgular <b>Verified</b>, model
+      tarafından üretilen özetler <b>Observed</b> olarak etiketlenir.
+      Henüz olmayan özellikleri (e-posta bildirimleri, SSO, çoklu sunucu
+      ölçekleme) yol haritası olarak işaretleriz — varmış gibi göstermeyiz.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <span class="kicker">S.S.S.</span>
+      <h2>Sık sorulanlar</h2>
+    </div>
+    <div class="faq">
+      <details>
+        <summary>Dokümanlarımızı size yüklememiz gerekiyor mu?</summary>
+        <p>Hayır — self-host modelinde her şey sizin sunucunuzda kalır.
+        Web uygulamasını kendi ortamınıza kurarsınız; paketler ve raporlar
+        dışarı çıkmaz. İsterseniz CLI ile tek makinede, hiçbir sunucu
+        olmadan da çalışır.</p>
+      </details>
+      <details>
+        <summary>Word ve Excel dosyalarımız işe yarar mı?</summary>
+        <p>Evet. .docx, .xlsx, .reqif, Markdown ve düz metin desteklenir.
+        Paketinizi olduğu gibi denetleriz; format değişikliği istemeyiz.</p>
+      </details>
+      <details>
+        <summary>Bu araç bizi sertifikasyondan geçirir mi?</summary>
+        <p>Hayır ve bunu iddia etmiyoruz. Kanıtİzi izlenebilirlik
+        denetçisidir: gereksinim–kanıt kapanışını doğrular, kanıtlı rapor
+        üretir. Sertifikasyon denetçisine götüreceğiniz kanıt materyalini
+        hazırlamanıza ve boşlukları önceden görmenize yarar.</p>
+      </details>
+      <details>
+        <summary>Verilerimiz güvende mi?</summary>
+        <p>Denetlenen paket salt-okunur — koşum öncesi/sonrası SHA-256
+        özeti doğrulanır ve manifest'a yazılır. Web uygulamasında her
+        sorgu kuruluş bazlı izole; parolalar PBKDF2 ile saklanır;
+        yedekleme ve geri yükleme bütünlük doğrulamalıdır.</p>
+      </details>
+      <details>
+        <summary>Kurulum ne kadar sürer?</summary>
+        <p>Python ile tek komut: iki hafif paket (PyYAML, jsonschema)
+        yeterli. Web uygulaması dahil ilk kurulum dakikalar içinde
+        çalışır durumda olur.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <b style="color:#fff">Kanıtİzi</b> — kanıtlı izlenebilirlik denetçisi<br>
+      Salt-okunur denetim · Verified/Observed iddia seviyeleri ·
+      142 otomatik test
+    </div>
+    <div>
+      <a href="assets/sample-report.html">Örnek rapor</a> ·
+      <a href="#demo">Ekranlar</a> ·
+      <a href="#modeller">Erişim modelleri</a><br>
+      Bu site statik bir tanıtım sayfasıdır; canlı servis içermez.
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
