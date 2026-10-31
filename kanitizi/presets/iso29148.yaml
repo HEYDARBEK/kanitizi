@@ -1,0 +1,33 @@
+name: iso29148
+description: >-
+  ISO/IEC/IEEE 29148 gereksinim mühendisliği — kullanıcı ve sistem
+  gereksinimlerinin doğrulanabilirliği ve izlenebilirliği. Her sektörün
+  ortak paydası; diğer profillerle birleşim için taban.
+requirement_prefixes: [REQ, UR, BR, FR, NFR, SR, SRS, SYRS]
+warning_prefixes: [BR, CR]
+required_link_fields: [design, tests, evidence]
+support_level: full
+standards:
+  - code: ISO/IEC/IEEE 29148
+    edition: "2"
+    year: 2018
+    note: 2024'te teyit; Şubat 2026'da revizyon kararı (DIS 94091)
+    publisher: ISO/IEC/IEEE
+    source: https://www.iso.org/standard/72089.html
+    license: >-
+      Profil yalnızca yaygın kullanım pratiğinden derlenen gereksinim
+      kimliği kalıpları ve izlenebilirlik alan adlarını tanımlar;
+      standart metnini veya maddelerini içermez.
+evidence_expectations:
+  - Gereksinim belirtimleri (StRS/SyRS/SRS) kimlikli ve sürümlü
+  - Her gereksinim için doğrulama/kabul ölçütü kaydı
+  - Gereksinim değişiklik izi (tabanlandırmaya bağlama)
+  - Paydaş ihtiyaçlarından sisteme türetme bağlantıları
+check_mapping:
+  C1: "Gereksinim belirtimlerinin yapısal doğruluğu (format/şema)"
+  C2: "Belirtim içi tutarlılık (terminoloji, çapraz referans)"
+  C3: "Doküman envanteri ve anahtar referansların geçerliliği"
+  C4: "Belirtimler arası bağlantıların bütünlüğü"
+  C5: "Gereksinim→doğrulama kapanışı (izlenebilirlik matrisi)"
+  C6: "Referans bütünlüğü (tanımsız gereksinim/yinelenen iz)"
+  C7: "Belirtim durum/sürüm disiplini (tabanlandırma)"

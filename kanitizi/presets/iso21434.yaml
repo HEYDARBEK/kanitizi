@@ -1,0 +1,32 @@
+name: iso21434
+description: >-
+  ISO/SAE 21434 siber güvenlik mühendisliği — TARA bulguları ve
+  güvenlik gereksinimlerinin tasarım ve doğrulamaya izlenmesi.
+requirement_prefixes: [CS, SEC, TARA, CYB, CA]
+warning_prefixes: []
+required_link_fields: [design, tests, evidence]
+support_level: full
+standards:
+  - code: ISO/SAE 21434
+    edition: "1"
+    year: 2021
+    note: Revizyon sürecinde (aşama 90.92, 2026)
+    publisher: ISO/SAE
+    source: https://www.iso.org/standard/70918.html
+    license: >-
+      Profil yalnızca yaygın kullanım pratiğinden derlenen güvenlik
+      gereksinimi kimlik kalıpları ve izlenebilirlik alan adlarını
+      tanımlar; standart metnini veya maddelerini içermez.
+evidence_expectations:
+  - TARA kaydı (tehdit senaryoları, saldırı yapılabilirliği)
+  - Siber güvenlik hedefleri ve gereksinimleri
+  - Güvenlik doğrulama ve zafiyet testi kanıtları
+  - Tedarikçi anlaşmaları ve yazılım bileşen kayıtları (SBOM)
+check_mapping:
+  C1: "TARA/güvenlik kayıtlarının yapısal doğruluğu"
+  C2: "Güvenlik kayıt içi tutarlılık"
+  C3: "Güvenlik dokümanı envanteri ve referans geçerliliği"
+  C4: "TARA→gereksinim doküman bağlantılarının bütünlüğü"
+  C5: "Güvenlik gereksinimi→doğrulama kapanışı"
+  C6: "Referans bütünlüğü (tanımsız güvenlik gereksinimi izi)"
+  C7: "Güvenlik kaydı durum/sürüm disiplini"

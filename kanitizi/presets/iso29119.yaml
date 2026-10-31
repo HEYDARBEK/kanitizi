@@ -1,0 +1,32 @@
+name: iso29119
+description: >-
+  ISO/IEC/IEEE 29119 yazılım testi — test temeli gereksinimlerinin test
+  vaka ve kanıtlara izlenmesi; test planı/vaka raporlarının izleri.
+requirement_prefixes: [REQ, FR, UR, SR, TR]
+warning_prefixes: []
+required_link_fields: [tests, evidence]
+support_level: full
+standards:
+  - code: ISO/IEC/IEEE 29119
+    edition: "seri — 1. kısım ed. 2"
+    year: 2022
+    note: 2013 baskıları geri çekildi; kısımları 2022'de revize edildi
+    publisher: ISO/IEC/IEEE
+    source: https://www.iso.org/standard/81291.html
+    license: >-
+      Profil yalnızca yaygın kullanım pratiğinden derlenen test/gereksinim
+      kimlik kalıpları ve izlenebilirlik alan adlarını tanımlar;
+      standart metnini veya maddelerini içermez.
+evidence_expectations:
+  - Test planı (yaklaşım, kapsam, ölçütler)
+  - Test vaka belirtimleri (test temeline bağlantılı)
+  - Test yürütme raporları ve sonuç kayıtları
+  - Kusur kayıtları ile test temeli bağlantıları
+check_mapping:
+  C1: "Test dokümanlarının yapısal doğruluğu"
+  C2: "Test dokümanı içi tutarlılık"
+  C3: "Test dokümanı envanteri ve referans geçerliliği"
+  C4: "Test temeli→vaka doküman bağlantılarının bütünlüğü"
+  C5: "Gereksinim→test vaka kapanışı"
+  C6: "Referans bütünlüğü (tanımsız test vaka izi)"
+  C7: "Test dokümanı durum/sürüm disiplini"

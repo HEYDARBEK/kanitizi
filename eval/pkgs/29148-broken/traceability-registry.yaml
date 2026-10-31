@@ -1,0 +1,23 @@
+version: "1.0.0"
+status: sample registry; all requirements closed.
+requirements:
+  - id: UR-001
+    design: [DES-001]
+    tests: [TEST-005]
+    evidence: [EVID-005]
+  - id: UR-002
+    design: [DES-002]
+    tests: [TEST-006]
+    evidence: [EVID-006]
+  - id: REQ-001
+    design: [DES-003]
+    tests: [TEST-001]
+    evidence: [EVID-001]
+  - id: REQ-002
+    design: [DES-004]
+    tests: [TEST-002]
+    evidence: [EVID-002]
+  - id: NFR-001
+    design: [DES-006]
+    tests: [TEST-004]
+    evidence: [EVID-004]

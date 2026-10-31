@@ -1,0 +1,19 @@
+version: "1.0.0"
+status: sample registry; all risks closed.
+requirements:
+  - id: HAZ-001
+    design: [DES-101]
+    tests: [TEST-101]
+    evidence: [EVID-101]
+  - id: RISK-001
+    design: [DES-102]
+    tests: [TEST-102]
+    evidence: [EVID-102]
+  - id: RISK-002
+    design: [DES-103]
+    tests: [TEST-103]
+    evidence: [EVID-103]
+  - id: RISK-003
+    design: [DES-104]
+    tests: [TEST-104]
+    evidence: [EVID-104]

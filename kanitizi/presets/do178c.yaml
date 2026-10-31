@@ -5,3 +5,27 @@ description: >-
 requirement_prefixes: [REQ, FR, DER, SYS]
 warning_prefixes: []
 required_link_fields: [design, tests, evidence, verification]
+support_level: full
+standards:
+  - code: DO-178C
+    edition: C
+    year: 2011
+    publisher: RTCA/EUROCAE
+    source: https://www.rtca.org/
+    license: >-
+      Profil yalnızca yaygın kullanım pratiğinden derlenen gereksinim
+      kimlik kalıpları ve izlenebilirlik alan adlarını tanımlar;
+      standart metnini veya maddelerini içermez.
+evidence_expectations:
+  - Yazılım gereksinimleri (sistem gereksinimlerine bağlantılı)
+  - DO seviyesine göre doğrulama vaka ve sonuçları
+  - Yapılandırma yönetimi ve kalite güvence kayıtları
+  - Tamamlanma özeti (SAS) ve DO-330 araç nitelendirme kayıtları
+check_mapping:
+  C1: "Yazılım belirtimlerinin yapısal doğruluğu"
+  C2: "Belirtim içi tutarlılık"
+  C3: "Yazılım dokümanı envanteri ve referans geçerliliği"
+  C4: "Yazılım doküman bağlantılarının bütünlüğü"
+  C5: "Gereksinim→tasarım→kod→doğrulama kapanışı"
+  C6: "Referans bütünlüğü (tanımsız gereksinim izi)"
+  C7: "Belirtim durum/sürüm disiplini"

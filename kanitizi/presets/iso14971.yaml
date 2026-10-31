@@ -1,0 +1,32 @@
+name: iso14971
+description: >-
+  ISO 14971 risk yönetimi — tehlike→risk→kontrol önlemi→doğrulama
+  izinin tablo yapısıyla kapanışı. Risk kaydı girdileri gereksinim
+  olarak izlenir.
+requirement_prefixes: [RISK, HAZ, RM, HARM]
+warning_prefixes: []
+required_link_fields: [design, tests, evidence]
+support_level: full
+standards:
+  - code: ISO 14971
+    edition: "3"
+    year: 2019
+    publisher: ISO
+    source: https://www.iso.org/standard/72704.html
+    license: >-
+      Profil yalnızca yaygın kullanım pratiğinden derlenen risk kaydı
+      kimlik kalıpları ve izlenebilirlik alan adlarını tanımlar;
+      standart metnini veya maddelerini içermez.
+evidence_expectations:
+  - Risk yönetim planı ve risk kabul ölçütleri
+  - Her risk için kontrol önlemi ve kalan risk değerlendirmesi
+  - Kontrol önlemlerinin doğrulama/etkinlik kanıtı
+  - Üretim/üretim sonrası bilgi geri beslemesi kayıtları
+check_mapping:
+  C1: "Risk kayıt dosyalarının yapısal doğruluğu"
+  C2: "Risk kaydı içi tutarlılık (seviye/ölçüt terminolojisi)"
+  C3: "Risk dokümanı envanteri ve referans geçerliliği"
+  C4: "Risk→önlem doküman bağlantılarının bütünlüğü"
+  C5: "Risk→önlem→doğrulama kapanışı"
+  C6: "Referans bütünlüğü (tanımsız risk/önlem izi)"
+  C7: "Risk kaydı durum/sürüm disiplini"

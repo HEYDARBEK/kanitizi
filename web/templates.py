@@ -158,8 +158,11 @@ def _preset_options(default: str = "generic",
                     selected: str | None = None) -> str:
     from kanitizi.presets import available
     cur = selected if selected is not None else default
+    # virgüllü çoklu seçim ('a,b') desteği
+    chosen = {s.strip() for s in str(cur).split(",") if s.strip()}
     return "".join(
-        f'<option value="{e(p)}"{" selected" if p == cur else ""}>{e(p)}</option>'
+        f'<option value="{e(p)}"{" selected" if p in chosen else ""}>'
+        f'{e(p)}</option>'
         for p in available())
 
 
@@ -227,8 +230,9 @@ def project_page(user: dict, project: dict, packages: list[dict],
     {no_pkg}
     <form method="post" action="/projects/{pid}/runs">
       <label>Paket<select name="package" required>{pkg_opts}</select></label>
-      <label>Ön ayar<select name="preset">{_preset_options(
-        default=project['preset'])}</select></label>
+      <label>Profiller <small>(Ctrl ile birden çok seçilebilir)</small>
+        <select name="preset" size="5" multiple>{_preset_options(
+          default=project['preset'])}</select></label>
       <label>Önceki koşumla karşılaştır <small>(opsiyonel)</small>
         <select name="compare"><option value="">— yok —</option>
         {"".join(f'<option value="{e(r["engine_run_id"])}">'

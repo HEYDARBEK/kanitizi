@@ -23,7 +23,8 @@ from .discovery import TargetContext
 from .hashutil import digest_target
 from .models import RunManifest
 from .presets import available as available_presets
-from .presets import load_preset
+from .presets import catalog as standards_catalog
+from .presets import load_profiles
 from .render import write_index, write_reports
 
 KNOWN_LIMITATIONS = [
@@ -63,7 +64,7 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" \
         + uuid.uuid4().hex[:6]
 
-    preset = load_preset(preset_name)
+    preset = load_profiles(preset_name)
     if req_prefixes:
         preset.requirement_prefixes = [p.strip().upper()
                                        for p in req_prefixes.split(",") if p.strip()]
@@ -227,8 +228,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         prog=TOOL_NAME,
         description="Kanıtİzi — kanıtlı izlenebilirlik denetçisi (salt-okunur)")
-    ap.add_argument("--target", required=True,
-                    help="Denetlenecek paket klasörü")
+    ap.add_argument("--target",
+                    help="Denetlenecek paket klasörü (--list-standards "
+                         "kullanılıyorsa opsiyonel)")
     ap.add_argument("--out", default="output",
                     help="Çıktı kök klasörü (default: ./output)")
     ap.add_argument("--checks",
@@ -236,8 +238,9 @@ def main(argv=None) -> int:
     ap.add_argument("--no-llm", action="store_true",
                     help="LLM özetini atla (yalnızca deterministik çekirdek)")
     ap.add_argument("--preset", default="generic",
-                    help=f"Denetim ön ayarı: {', '.join(available_presets())} "
-                         "veya yaml yolu (default: generic)")
+                    help=f"Denetim profili: {', '.join(available_presets())} "
+                         "veya yaml yolu. Çoklu: 'iso26262,iec62304' "
+                         "(default: generic)")
     ap.add_argument("--req-prefixes",
                     help="Gereksinim öneklerini geçersiz kıl: ÖR 'FR,NFR,REQ'")
     ap.add_argument("--draft-registry", action="store_true",
@@ -249,10 +252,20 @@ def main(argv=None) -> int:
                     help="White-label: raporda 'Hazırlayan' etiketi")
     ap.add_argument("--fail-on-hold", action="store_true",
                     help="Kapı kararı HOLD ise çıkış kodu 1 (CI tetikleyici)")
+    ap.add_argument("--list-standards", action="store_true",
+                    help="Standart kataloğunu (destek düzeyleriyle) yaz ve çık")
     ap.add_argument("-V", "--version", action="version",
                     version=f"{TOOL_NAME} {__version__}",
                     help="Sürümü yaz ve çık")
     args = ap.parse_args(argv)
+    if args.list_standards:
+        print(f"{'profil':<14}{'destek':<9}{'standart':<58}baskı/yıl")
+        for s in standards_catalog():
+            print(f"{s['code']:<14}{s['support']:<9}{s['title'][:58]:<58}"
+                  f"{s.get('edition', '—')} {s.get('publisher', '')}")
+        return 0
+    if not args.target:
+        ap.error("--target gereklidir (--list-standards hariç)")
     checks = [c.strip().upper() for c in args.checks.split(",")] \
         if args.checks else None
     try:

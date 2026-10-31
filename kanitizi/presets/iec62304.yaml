@@ -5,3 +5,27 @@ description: >-
 requirement_prefixes: [REQ, FR, RISK, SYS]
 warning_prefixes: []
 required_link_fields: [design, tests, evidence]
+support_level: full
+standards:
+  - code: IEC 62304
+    edition: "1.1 (CSV)"
+    year: 2015
+    publisher: IEC
+    source: https://webstore.iec.ch/en/publication/22794
+    license: >-
+      Profil yalnızca yaygın kullanım pratiğinden derlenen gereksinim
+      kimlik kalıpları ve izlenebilirlik alan adlarını tanımlar;
+      standart metnini veya maddelerini içermez.
+evidence_expectations:
+  - Yazılım geliştirme planı (sınıf atamalı)
+  - Yazılım gereksinimleri ve doğrulama kayıtları
+  - Risk kontrol önlemlerinin yazılım gereksinimlerine bağlanması
+  - Sorun çözümü ve sürüm geçmişi kayıtları
+check_mapping:
+  C1: "Yazılım belirtimlerinin yapısal doğruluğu"
+  C2: "Belirtim içi tutarlılık (sınıf terminolojisi)"
+  C3: "Yazılım dokümanı envanteri ve referans geçerliliği"
+  C4: "Yazılım doküman bağlantılarının bütünlüğü"
+  C5: "Yazılım gereksinimi→doğrulama kapanışı"
+  C6: "Referans bütünlüğü (tanımsız gereksinim izi)"
+  C7: "Yazılım belirtimi durum/sürüm disiplini"

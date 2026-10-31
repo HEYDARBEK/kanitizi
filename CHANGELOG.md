@@ -1,5 +1,41 @@
 # Kanıtİzi Değişim Günlüğü
 
+## 4.3.0 (2026-10-31)
+
+**Standart kataloğu ve genişletilebilir profil sistemi** — motor C1–C7
+satır satır aynı; tamamı stdlib; geriye dönük tam uyum (eski preset
+adları ve API'lar değişmedi):
+
+- **Profil mimarisi (presets.py):** Preset sınıfı standart üstverisiyle
+  genişletildi (standards: kod/baskı/yıl/yayıncı/kaynak/lisans notu,
+  support_level, evidence_expectations, check_mapping). Eski YAML'lar
+  yeni alanlar olmadan da yüklenir.
+- **Çoklu profil seçimi:** `--preset 'iso26262,iec62304'` (virgül ya da
+  '+') — önekler ve zorunlu bağlantı alanları BİRLEŞİM alınır (katı
+  taraf); Web koşum formunda çoklu select; manifest birleşik adı taşır.
+- **5 yeni tam destekli profil:** ISO/IEC/IEEE 29148 (gereksinim
+  mühendisliği), ISO 14971 (medikal risk), ISO/SAE 21434 (otomotiv
+  siber güvenlik), IEC 61508 (E/E/PE fonksiyonel güvenlik),
+  ISO/IEC/IEEE 29119 (yazılım testi). Eski 3 profile (26262/62304/
+  178C) üstveri eklendi.
+- **Standart kataloğu:** 30 standart sürüm/kaynak/gerekçe kayıtlı —
+  9 full, 18 partial (ikinci dalga), 3 planned. `--list-standards`
+  CLI komutu. Sürüm ve kaynak URL'leri resmî yayıncı sayfalarından
+  doğrulandı (ISO/IEC web mağazası, 2026-10-31).
+- **Lisans disiplini:** profiller standart metnini/madde numaralarını
+  içermez; yalnızca yaygın kullanım pratiğinden derlenen kimlik kalıpları
+  ve izlenebilirlik alan adları. Her YAML'da lisans notu.
+- **Örnek paketler:** her yeni profil için temiz örnek doküman paketi
+  (eval/pkgs/*-sample, OK üretir) + kasıtlı eksik varyant (29148-broken,
+  HOLD+P0 üretir).
+- **Testler:** tests/test_profiles.py — 26 test (yükleme, üstveri,
+  birleşim, katalog, gerçek koşum, CLI, Web E2E çoklu seçim).
+  Toplam 142/142.
+- **Bilinen motor davranışları (değiştirilmedi):** profil pakette hiç
+  gereksinim tanımıyorsa OK verir (registry id'leri P2 orphan uyarısı
+  üretir); zorunlu bağlantı alanı registry'de sütun olarak yoksa sessiz
+  geçer ('boş' sayılmaz) — ikisi de ikinci dalga iyileştirme adayı.
+
 ## 4.2.0 (2026-10-31)
 
 **Kontrollü pilot için operasyonel hazırlık** — motor ve v4.1 güvenlik

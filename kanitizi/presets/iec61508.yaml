@@ -1,0 +1,33 @@
+name: iec61508
+description: >-
+  IEC 61508 fonksiyonel güvenlik (E/E/PE) — güvenlik gereksinimlerinin
+  tasarım, doğrulama ve kanıt bağlantılarıyla kapanışı. SIL tabanlı
+  sektör uygulamalarının (61511 vb.) ortak tabanı.
+requirement_prefixes: [SR, FSR, SFR, SRS, HAZ]
+warning_prefixes: []
+required_link_fields: [design, tests, evidence]
+support_level: full
+standards:
+  - code: IEC 61508
+    edition: "2.0"
+    year: 2010
+    note: 3. baskı (ed. 3.0) 2026 sonu yayın sürecinde
+    publisher: IEC
+    source: https://webstore.iec.ch/en/publication/5515
+    license: >-
+      Profil yalnızca yaygın kullanım pratiğinden derlenen güvenlik
+      gereksinimi kimlik kalıpları ve izlenebilirlik alan adlarını
+      tanımlar; standart metnini veya maddelerini içermez.
+evidence_expectations:
+  - Güvenlik gereksinim belirtimi (SRS) SIL atamalı
+  - Güvenlik doğrulama planı ve sonuçları
+  - Tehlike ve risk analizi kayıtları
+  - Fonksiyonel güvenlik değerlendirme raporu
+check_mapping:
+  C1: "Güvenlik belirtimlerinin yapısal doğruluğu"
+  C2: "Belirtim içi tutarlılık (SIL/terminoloji)"
+  C3: "Güvenlik dokümanı envanteri ve referans geçerliliği"
+  C4: "Tehlike→gereksinim doküman bağlantılarının bütünlüğü"
+  C5: "Güvenlik gereksinimi→doğrulama kapanışı"
+  C6: "Referans bütünlüğü (tanımsız gereksinim/yinelenen iz)"
+  C7: "Güvenlik belirtimi durum/sürüm disiplini"

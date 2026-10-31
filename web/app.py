@@ -173,9 +173,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def _form(self, body: bytes | None = None) -> dict[str, str]:
         body = self._read_body() if body is None else body
-        return {k: v[0] for k, v in urllib.parse.parse_qs(
+        return {k: v[0] for k, v in self._form_all(body).items()}
+
+    def _form_all(self, body: bytes | None = None) -> dict[str, list[str]]:
+        """Tüm değerleri liste olarak döndürür (çoklu select desteği)."""
+        body = self._read_body() if body is None else body
+        return urllib.parse.parse_qs(
             body.decode("utf-8", "replace"),
-            keep_blank_values=True).items()}
+            keep_blank_values=True)
 
     def _require_owner(self, user: dict) -> str | None:
         """Owner değilse 403 sayfası döner; owner'sa None."""
@@ -558,6 +563,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.db.project_runs(user["org_id"], project["id"]),
                     error=warn), 507)
             form = self._form(body)
+            # çoklu profil seçimi: preset=a&preset=b → 'a,b'
+            picked = [p for p in self._form_all(body).get("preset", [])
+                      if p and p != "generic"]
+            preset_spec = ",".join(picked) if picked else \
+                (form.get("preset", "generic") or "generic")
             package = self.db.get_package(user["org_id"],
                                           form.get("package", ""))
             if not package or package["project_id"] != project["id"]:
@@ -580,13 +590,12 @@ class Handler(BaseHTTPRequestHandler):
                 "status, preset, compare_to, brand, queued_at) "
                 "VALUES(?,?,?,?,?,?,?,?,?)",
                 (run_id, user["org_id"], project["id"], package["id"],
-                 "queued", form.get("preset", "generic") or "generic",
+                 "queued", preset_spec,
                  compare, (form.get("brand") or "").strip()[:80], utcnow()))
             self.runner.enqueue(run_id)
             auditlog.log(self.db, "run_start", user["org_id"], user["id"],
                          "run", run_id,
-                         f"paket {package['id']}, ön ayar "
-                         f"{form.get('preset', 'generic')}")
+                         f"paket {package['id']}, ön ayar {preset_spec}")
             return self._redirect(f"/runs/{run_id}")
 
         # ---- koşum yeniden başlatma (hata → kuyruğa geri) --------------
