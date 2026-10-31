@@ -76,6 +76,36 @@ CREATE INDEX IF NOT EXISTS idx_projects_org ON projects(org_id);
 CREATE INDEX IF NOT EXISTS idx_packages_project ON packages(project_id);
 CREATE INDEX IF NOT EXISTS idx_runs_project ON runs(project_id);
 CREATE INDEX IF NOT EXISTS idx_runs_package ON runs(package_id);
+CREATE TABLE IF NOT EXISTS invitations(
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL REFERENCES organizations(id),
+  email TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'member',
+  token_hash TEXT NOT NULL UNIQUE,
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  expires_at REAL NOT NULL,
+  accepted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS password_resets(
+  token_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  expires_at REAL NOT NULL,
+  used_at TEXT
+);
+CREATE TABLE IF NOT EXISTS audit_log(
+  id TEXT PRIMARY KEY,
+  ts TEXT NOT NULL,
+  org_id TEXT,
+  user_id TEXT,
+  action TEXT NOT NULL,
+  target_type TEXT NOT NULL DEFAULT '',
+  target_id TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_audit_org ON audit_log(org_id, ts);
+CREATE INDEX IF NOT EXISTS idx_invitations_org ON invitations(org_id);
 """
 
 
@@ -106,6 +136,14 @@ class Database:
             c.execute("PRAGMA journal_mode = WAL")
             self._local.conn = c
         return c
+
+    def close(self) -> None:
+        """Bu iş parçacığındaki bağlantıyı kapatır (Windows dosya kilidi:
+        TemporaryDirectory/restore silmeden önce kapatılmalı)."""
+        c = getattr(self._local, "conn", None)
+        if c is not None:
+            c.close()
+            self._local.conn = None
 
     def execute(self, sql: str, params: tuple = ()) -> None:
         with self.conn() as c:

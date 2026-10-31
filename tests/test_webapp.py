@@ -147,7 +147,7 @@ class StorageTests(unittest.TestCase):
         _f, files = parse_multipart("multipart/form-data; boundary=testbnd42",
                                     body)
         meta = storage.save_upload(self.tmp, "org1", "prj1", files)
-        root = Path(meta["storage_path"])
+        root = self.tmp / meta["storage_path"]   # yol veri köküne göredir
         self.assertTrue((root / "README.md").exists())
         self.assertTrue((root / "traceability-registry.yaml").exists())
         self.assertEqual(meta["display_name"], "paket.zip")

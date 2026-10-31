@@ -6,6 +6,8 @@ import html
 import json
 from datetime import datetime, timezone
 
+from . import auditlog
+
 e = html.escape
 
 _VERDICT_BADGE = {"HOLD": "badge-hold", "OK": "badge-ok"}
@@ -17,10 +19,16 @@ def page(title: str, body: str, user: dict | None = None,
          flash: str = "", flash_kind: str = "error") -> bytes:
     nav = ""
     if user:
+        admin_links = ""
+        if user.get("role") == "owner":
+            admin_links = (
+                '<a href="/users">Kullanıcılar</a>'
+                '<a href="/audit-log">Denetim kaydı</a>')
         nav = f"""
 <nav class="topnav">
   <a class="brand" href="/projects">Kanıtİzi</a>
   <div class="nav-right">
+    {admin_links}
     <span class="nav-org" title="Organizasyon">{e(user['org_name'])}
       <small>· {e(user.get('org_plan', 'pilot'))}</small></span>
     <span class="nav-user">{e(user['email'])}</span>
@@ -58,17 +66,40 @@ def login_page(error: str = "", email: str = "") -> bytes:
   <label>Parola<input type="password" name="password" required></label>
   <button class="btn btn-primary" type="submit">Giriş yap</button>
 </form>
-<p class="muted">Hesabınız yok mu? <a href="/register">Kayıt olun</a></p>
+<p class="muted">Hesabınız yok mu? <a href="/register">Kayıt olun</a> ·
+<a href="/forgot">Parolamı unuttum</a></p>
 </div>""", flash=error)
 
 
-def register_page(error: str = "", form: dict | None = None) -> bytes:
+def register_page(error: str = "", form: dict | None = None,
+                  invite: dict | None = None,
+                  invite_token: str = "") -> bytes:
+    if invite:
+        # Davetli kayıt: org ve rol davetten gelir, e-posta eşleşmeli
+        return page("Davetli kayıt", f"""
+<div class="card card-narrow">
+<h1>Davetli kayıt</h1>
+<p class="muted"><b>{e(invite['org_name'] if 'org_name' in invite else '')}</b>
+kuruluşuna davet edildiniz
+(<b>{e(invite['email'])}</b>, rol: <b>{e(invite['role'])}</b>).</p>
+<form method="post" action="/register">
+  <input type="hidden" name="invite" value="{e(invite_token)}">
+  <label>E-posta <small>(davetteki adresle aynı olmalı)</small>
+    <input type="email" name="email" required maxlength="120"
+    value="{e(invite['email'])}"></label>
+  <label>Parola <small>(en az 8 karakter)</small>
+    <input type="password" name="password" required minlength="8"></label>
+  <button class="btn btn-primary" type="submit">Hesabımı oluştur</button>
+</form>
+</div>""", flash=error)
     f = form or {}
     return page("Kayıt", f"""
 <div class="card card-narrow">
 <h1>Kayıt</h1>
 <p class="muted">Kayıt, bir organizasyon (danışmanlık/şirket) ve onun
-sahip kullanıcısını oluşturur. Verileriniz organizasyonunuza ayrılır.</p>
+sahip kullanıcısını oluşturur. Verileriniz organizasyonunuza ayrılır.
+Kuruluşunuza davet edildiyseniz e-postanızdaki davet bağlantısını
+kullanın.</p>
 <form method="post" action="/register">
   <label>Organizasyon adı<input type="text" name="org" required maxlength="120"
     value="{e(f.get('org', ''))}"></label>
@@ -135,12 +166,25 @@ def _preset_options(default: str = "generic",
 def project_page(user: dict, project: dict, packages: list[dict],
                  runs: list[dict], error: str = "") -> bytes:
     pid = project["id"]
+    is_owner = user.get("role") == "owner"
+
+    def _del_pkg_form(p: dict) -> str:
+        if not is_owner:
+            return ""
+        return (f'<form method="post" action="/projects/{pid}/packages/'
+                f'{p["id"]}/delete" class="inline" '
+                f'data-confirm="Paket ve dosyaları kalıcı olarak '
+                f'silinsin mi? Bu işlem geri alınamaz.">'
+                f'<button class="btn btn-ghost btn-sm" type="submit">'
+                f'Sil</button></form>')
+
     pkg_rows = "".join(f"""
 <tr>
   <td><b>{e(p['display_name'])}</b></td>
   <td>{p['file_count']} dosya</td>
   <td class="muted">{p['size_bytes'] / 1024:.0f} KB</td>
   <td class="muted">{e((p['created_at'] or '')[:16].replace('T', ' '))}</td>
+  <td>{_del_pkg_form(p)}</td>
 </tr>""" for p in packages)
     pkg_opts = "".join(
         f'<option value="{e(p["id"])}">{e(p["display_name"])}'
@@ -150,10 +194,20 @@ def project_page(user: dict, project: dict, packages: list[dict],
                   if not runs else "")
     no_pkg = ('<p class="warn">Önce bir doküman paketi yükleyin.</p>'
               if not packages else "")
+    del_project = (f"""
+  <form method="post" action="/projects/{pid}/delete" class="inline"
+    data-confirm="Proje kalıcı olarak silinsin mi? (Yalnız paketsiz projeler silinebilir.)">
+    <button class="btn btn-ghost btn-sm" type="submit">Projeyi sil</button>
+  </form>""" if is_owner else "")
+    pkg_head = ("<tr><th>Paket</th><th>İçerik</th><th>Boyut</th>"
+                "<th>Yüklenme</th><th></th></tr>" if is_owner else
+                "<tr><th>Paket</th><th>İçerik</th><th>Boyut</th>"
+                "<th>Yüklenme</th></tr>")
     return page(project["name"], f"""
 <div class="page-head">
   <h1>{e(project['name'])}</h1>
   <a class="btn btn-ghost" href="/projects">← Projeler</a>
+  {del_project}
 </div>
 <div class="grid-2">
   <div class="card">
@@ -193,7 +247,7 @@ def project_page(user: dict, project: dict, packages: list[dict],
 </div>
 <div class="card">
   <h2>Paketler ({len(packages)})</h2>
-  {f'<table class="tbl"><tr><th>Paket</th><th>İçerik</th><th>Boyut</th><th>Yüklenme</th></tr>{pkg_rows}</table>' if packages else '<p class="muted">Paket yok.</p>'}
+  {f'<table class="tbl">{pkg_head}{pkg_rows}</table>' if packages else '<p class="muted">Paket yok.</p>'}
 </div>
 <div class="card">
   <h2>Denetim geçmişi ({len(runs)})</h2>
@@ -232,6 +286,12 @@ def _run_row(r: dict) -> str:
 
 def run_page(user: dict, run: dict) -> bytes:
     rid = run["id"]
+    is_owner = user.get("role") == "owner"
+    del_form = (f"""
+  <form method="post" action="/runs/{e(rid)}/delete" class="inline"
+    data-confirm="Koşum, raporları ve dosyalarıyla kalıcı olarak silinsin mi?">
+    <button class="btn btn-ghost btn-sm" type="submit">Koşumu sil</button>
+  </form>""" if is_owner else "")
     if run["status"] in ("queued", "running"):
         return page("Denetim sürüyor", f"""
 <div class="card">
@@ -245,7 +305,11 @@ def run_page(user: dict, run: dict) -> bytes:
 <div class="card">
   <h1>Koşum hatası</h1>
   <p class="warn">{e(run.get('error') or 'bilinmeyen hata')}</p>
-  <p><a class="btn btn-ghost" href="/projects/{e(run['project_id'])}">← Projeye dön</a></p>
+  <form method="post" action="/runs/{e(rid)}/retry" class="inline">
+    <button class="btn btn-primary" type="submit">Yeniden dene</button>
+  </form>
+  <a class="btn btn-ghost" href="/projects/{e(run['project_id'])}">← Projeye dön</a>
+  {del_form}
 </div>""", user=user)
     # done
     verdict = run.get("verdict") or ""
@@ -278,6 +342,7 @@ def run_page(user: dict, run: dict) -> bytes:
     <a class="btn btn-sm" href="/runs/{e(rid)}/files/registry-draft.yaml">📋 Kayıt taslağı (T1)</a>
     <a class="btn btn-sm" href="/runs/{e(rid)}/archive.zip">⬇️ Tümü (ZIP)</a>
   </div>
+  {del_form}
 </div>
 <div class="tabs">
   <button class="tab active" data-tab="findings">Bulgular</button>
@@ -311,4 +376,114 @@ def error_page(user: dict | None, code: int, message: str) -> bytes:
 <h1>{code}</h1>
 <p>{e(message)}</p>
 <p><a class="btn btn-ghost" href="/">Ana sayfa</a></p>
+</div>""", user=user)
+
+
+def forgot_page() -> bytes:
+    return page("Parola sıfırlama", f"""
+<div class="card card-narrow">
+<h1>Parolamı unuttum</h1>
+<p class="muted">Parola sıfırlama bağlantısı yalnızca kuruluşunuzun
+sahibi (owner) ya da Kanıtİzi operatörü tarafından üretilir ve güvenli
+bir kanaldan size iletilir. Lütfen kuruluş yöneticinizle veya destek
+hattıyla iletişime geçin.</p>
+<p><a class="btn btn-ghost" href="/login">← Girişe dön</a></p>
+</div>""")
+
+
+def reset_page(token: str) -> bytes:
+    return page("Parola sıfırla", f"""
+<div class="card card-narrow">
+<h1>Yeni parola belirle</h1>
+<form method="post" action="/reset/{e(token)}">
+  <label>Yeni parola <small>(en az 8 karakter)</small>
+    <input type="password" name="password" required minlength="8"
+    autofocus></label>
+  <button class="btn btn-primary" type="submit">Parolayı güncelle</button>
+</form>
+<p class="muted small">Bağlantı tek kullanımlıktır; parola değişince
+tüm açık oturumlarınız kapatılır.</p>
+</div>""")
+
+
+def users_page(user: dict, users: list[dict], invitations: list[dict],
+               error: str = "", notice: str = "") -> bytes:
+    rows = "".join(f"""
+<tr>
+  <td>{e(u['email'])}{' <span class="badge badge-muted">siz</span>' if u['id'] == user['id'] else ''}</td>
+  <td><span class="badge {'badge-ok' if u['role'] == 'owner' else 'badge-muted'}">{e(u['role'])}</span></td>
+  <td class="muted">{e((u['created_at'] or '')[:10])}</td>
+  <td>
+    <form method="post" action="/users/{e(u['id'])}/role" class="inline">
+      <input type="hidden" name="role"
+        value="{'member' if u['role'] == 'owner' else 'owner'}">
+      <button class="btn btn-ghost btn-sm" type="submit"
+        {'disabled' if u['id'] == user['id'] else ''}
+        title="Rolü değiştir">{'Member yap' if u['role'] == 'owner' else 'Owner yap'}</button>
+    </form>
+    <form method="post" action="/users/{e(u['id'])}/reset" class="inline"
+      data-confirm="Parola sıfırlama bağlantısı üretilsin mi?">
+      <button class="btn btn-ghost btn-sm" type="submit">Parola sıfırla</button>
+    </form>
+  </td>
+</tr>""" for u in users)
+    inv_rows = "".join(f"""
+<tr>
+  <td>{e(i['email'])}</td>
+  <td><span class="badge badge-muted">{e(i['role'])}</span></td>
+  <td class="muted">{e((i['created_at'] or '')[:16].replace('T', ' '))}</td>
+  <td>{'<span class="badge badge-ok">kullanıldı</span>' if i['accepted_at'] else
+       '<span class="badge badge-run">bekliyor</span>'}</td>
+</tr>""" for i in invitations)
+    return page("Kullanıcılar", f"""
+<h1>Kullanıcılar</h1>
+<div class="grid-2">
+  <div class="card">
+    <h2>Davet üret</h2>
+    <p class="muted small">Davet bağlantısı üretilir ve EKRANDA gösterilir;
+    e-posta gönderilmez — bağlantıyı güvenli bir kanaldan davet edilecek
+    kişiye iletin. Bağlantı 24 saat geçerlidir ve kayıt e-postası davetteki
+    adresle eşleşmelidir.</p>
+    <form method="post" action="/users/invite">
+      <label>E-posta<input type="email" name="email" required
+        maxlength="120" placeholder="kullanici@sirket.com"></label>
+      <label>Rol<select name="role">
+        <option value="member" selected>member — proje/koşum işlemleri</option>
+        <option value="owner">owner — kullanıcı ve silme yetkisi</option>
+      </select></label>
+      <button class="btn btn-primary" type="submit">Davet üret</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Kuruluş kullanıcıları ({len(users)})</h2>
+    <table class="tbl">
+    <tr><th>E-posta</th><th>Rol</th><th>Katılım</th><th>İşlemler</th></tr>
+    {rows}</table>
+  </div>
+</div>
+<div class="card">
+  <h2>Davetler ({len(invitations)})</h2>
+  {f'<table class="tbl"><tr><th>E-posta</th><th>Rol</th><th>Üretim</th><th>Durum</th></tr>{inv_rows}</table>' if invitations else '<p class="muted">Davet yok.</p>'}
+</div>""", user=user, flash=error or notice,
+       flash_kind="error" if error else "info")
+
+
+def audit_log_page(user: dict, events: list[dict]) -> bytes:
+    def _lbl(a):
+        return auditlog.ACTIONS.get(a, a)
+    rows = "".join(f"""
+<tr>
+  <td class="muted small">{e((ev['ts'] or '')[:19].replace('T', ' '))}</td>
+  <td>{e(_lbl(ev['action']))}</td>
+  <td class="muted">{e(ev.get('user_email') or '—')}</td>
+  <td class="muted small">{e(ev.get('target_type') or '')}
+    {'<code>' + e(ev['target_id'][:10]) + '</code>' if ev.get('target_id') else ''}</td>
+  <td class="muted small">{e(ev.get('detail') or '')}</td>
+</tr>""" for ev in events)
+    return page("Denetim kaydı", f"""
+<h1>Denetim kaydı</h1>
+<p class="muted">Kuruluşunuzdaki kimlik doğrulama, yükleme, koşum ve silme
+olayları (son {len(events)} kayıt). Kayıtlar silinemez.</p>
+<div class="card">
+  {f'<table class="tbl"><tr><th>Zaman</th><th>Olay</th><th>Kullanıcı</th><th>Hedef</th><th>Ayrıntı</th></tr>{rows}</table>' if events else '<p class="muted">Kayıt yok.</p>'}
 </div>""", user=user)

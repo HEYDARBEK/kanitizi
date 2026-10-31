@@ -15,6 +15,7 @@ Güvenlik duruşu (MVP):
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import time
@@ -25,11 +26,12 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import auth, templates
+from . import auditlog, auth, templates
 from .db import Database, new_id, utcnow
 from .multipart import MultipartError, parse_multipart
 from .runner import AuditRunner
-from .storage import (StorageError, runs_dir, save_upload)
+from .storage import (StorageError, delete_tree_safely, disk_state,
+                      invalidate_size_cache, runs_dir, save_upload)
 
 MAX_BODY = 150 * 1024 * 1024
 RUN_FILES = {"report.html": "text/html; charset=utf-8",
@@ -78,6 +80,8 @@ class Handler(BaseHTTPRequestHandler):
     static_dir: Path = None      # type: ignore[assignment]
     server_version = "KanitiziWeb/1.0"   # başlık latin-1: ASCII olmalı
     limiter: "_RateLimiter" = _RateLimiter()
+    behind_proxy: bool = False   # HTTPS ters vekil arkası: Secure çerez + XFF
+    quota_bytes: int = 0         # 0 = kota yok (orgs/ toplam bayt üst sınırı)
     # Soket zaman aşımı (saniye): yavaş/açıkta bekleten istemciler (slowloris)
     # iş parçacığını sonsuz tutmasın; süre dolunca bağlantı kapanır.
     timeout = 120
@@ -88,6 +92,12 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------- yardımcılar
     @property
     def _client_ip(self) -> str:
+        if self.behind_proxy:
+            # Güven: yalnız güvenilir ters vekilin koyduğu başlığa bakılır
+            # (create_app(behind_proxy=True) yalnız vekil arkasında açılmalı)
+            xff = self.headers.get("X-Forwarded-For", "")
+            if xff:
+                return xff.split(",")[0].strip()
         return self.client_address[0]
 
     def _user(self) -> dict | None:
@@ -145,8 +155,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def _session_cookie(self, token: str) -> str:
+        secure = "; Secure" if self.behind_proxy else ""
         return (f"kanitizi_session={token}; Path=/; HttpOnly; "
-                f"SameSite=Strict; Max-Age={auth.SESSION_TTL_S}")
+                f"SameSite=Strict; Max-Age={auth.SESSION_TTL_S}{secure}")
 
     def _read_body(self) -> bytes:
         raw = self.headers.get("Content-Length", "0")
@@ -165,6 +176,30 @@ class Handler(BaseHTTPRequestHandler):
         return {k: v[0] for k, v in urllib.parse.parse_qs(
             body.decode("utf-8", "replace"),
             keep_blank_values=True).items()}
+
+    def _require_owner(self, user: dict) -> str | None:
+        """Owner değilse 403 sayfası döner; owner'sa None."""
+        if user.get("role") != "owner":
+            self._send_html(templates.error_page(
+                user, 403, "Bu işlem için kuruluş sahibi (owner) olmanız "
+                           "gerekir."), 403)
+            return "blocked"
+        return None
+
+    def _ops_warning(self) -> str:
+        """Disk/kota uyarısı — doluysa ana sayfalarda bant olarak gösterilir
+        ve yeni yük/koşum reddedilir."""
+        try:
+            st = disk_state(self.data_root, self.quota_bytes)
+        except OSError:
+            return ""
+        if st["quota_exceeded"]:
+            return ("Depolama kotası aşıldı — yeni yükleme/koşum kabul "
+                    "edilmiyor. Kuruluş sahibinize başvurun.")
+        if st["disk_low"]:
+            return (f"Sunucu diski dolu ({st['disk_percent']}%) — "
+                    "operatörle iletişime geçin.")
+        return ""
 
     # ----------------------------------------------------------- GET
     def do_GET(self):
@@ -204,15 +239,45 @@ class Handler(BaseHTTPRequestHandler):
 
     def _route_get(self):
         path = urllib.parse.urlparse(self.path).path
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         user = self._user()
-        if path == "/" :
+        if path == "/":
             return self._redirect("/projects" if user else "/login")
+        if path == "/healthz":
+            # Korunmasız sağlık sondası (ters vekil/izleme için) — veri sızdırmaz
+            pending = self.db.one(
+                "SELECT COUNT(*) AS n FROM runs WHERE status IN "
+                "('queued','running')") or {"n": 0}
+            return self._send(json.dumps({
+                "status": "ok",
+                "pending_runs": pending["n"],
+            }).encode("utf-8"), 200, "application/json")
+        if path == "/forgot":
+            return self._send_html(templates.forgot_page())
         if path in ("/login", "/register"):
             if user:
                 return self._redirect("/projects")
-            page = (templates.login_page() if path == "/login"
-                    else templates.register_page())
-            return self._send_html(page)
+            if path == "/login":
+                return self._send_html(templates.login_page())
+            invite_token = (query.get("invite") or [""])[0]
+            inv = auth.get_invitation(self.db, invite_token)
+            if invite_token and not inv:
+                return self._send_html(templates.error_page(
+                    None, 400, "Davet bağlantısı geçersiz veya süresi dolmuş. "
+                               "Kuruluş sahibinden yeni davet isteyin."), 400)
+            return self._send_html(templates.register_page(
+                invite=inv, invite_token=invite_token))
+        if len(path.split("/")) == 3 and path.startswith("/reset/"):
+            token = path.split("/")[2]
+            row = self.db.one(
+                "SELECT pr.*, u.email AS email FROM password_resets pr "
+                "JOIN users u ON u.id=pr.user_id WHERE pr.token_hash=?",
+                (hashlib.sha256(token.encode()).hexdigest(),))
+            if not row or row["used_at"] or row["expires_at"] < time.time():
+                return self._send_html(templates.error_page(
+                    None, 400, "Sıfırlama bağlantısı geçersiz, kullanılmış "
+                               "veya süresi dolmuş."), 400)
+            return self._send_html(templates.reset_page(token))
         if path == "/static/style.css":
             return self._send((self.static_dir / "style.css").read_bytes(),
                               200, "text/css; charset=utf-8")
@@ -225,7 +290,26 @@ class Handler(BaseHTTPRequestHandler):
         parts = [p for p in path.split("/") if p]
         if parts == ["projects"]:
             return self._send_html(templates.projects_page(
-                user, self.db.org_projects(user["org_id"])))
+                user, self.db.org_projects(user["org_id"]),
+                flash=self._ops_warning()))
+        if parts == ["users"]:
+            if user.get("role") != "owner":
+                return self._send_html(templates.error_page(
+                    user, 403, "Bu sayfa için kuruluş sahibi olmanız "
+                               "gerekir."), 403)
+            return self._send_html(templates.users_page(
+                user,
+                self.db.query(
+                    "SELECT id, email, role, created_at FROM users "
+                    "WHERE org_id=? ORDER BY created_at", (user["org_id"],)),
+                auth.org_invitations(self.db, user["org_id"])))
+        if parts == ["audit-log"]:
+            if user.get("role") != "owner":
+                return self._send_html(templates.error_page(
+                    user, 403, "Bu sayfa için kuruluş sahibi olmanız "
+                               "gerekir."), 403)
+            return self._send_html(templates.audit_log_page(
+                user, auditlog.recent(self.db, user["org_id"])))
         if len(parts) == 2 and parts[0] == "projects":
             project = self.db.org_project(user["org_id"], parts[1])
             if not project:
@@ -315,6 +399,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.urlparse(self.path).path
         parts = [p for p in path.split("/") if p]
         if parts and parts[0] == "logout":
+            user = self._user()
+            if user:
+                auditlog.log(self.db, "logout", user["org_id"], user["id"])
             auth.delete_session(self.db, self._token())
             return self._redirect("/login")
         if parts and parts[0] == "login":
@@ -331,6 +418,7 @@ class Handler(BaseHTTPRequestHandler):
                     email=form.get("email", "")), 401)
             self.limiter.record_success(self._client_ip)
             auth.purge_expired_sessions(self.db)
+            auditlog.log(self.db, "login", user["org_id"], user["id"])
             token = auth.create_session(self.db, user["id"])
             return self._redirect("/projects", self._session_cookie(token))
         if parts and parts[0] == "register":
@@ -343,6 +431,24 @@ class Handler(BaseHTTPRequestHandler):
                     error="Çok fazla kayıt denemesi — 5 dakika sonra "
                           "tekrar deneyin."), 429)
             form = self._form(body)
+            invite_token = form.get("invite", "").strip()
+            if invite_token:
+                # Davetli kayıt: org ve rol davetten gelir, e-posta eşleşmeli
+                try:
+                    user = auth.accept_invitation(
+                        self.db, invite_token, form.get("email", ""),
+                        form.get("password", ""))
+                except auth.AuthError as exc:
+                    self.limiter.record_fail(reg_key)
+                    return self._send_html(templates.register_page(
+                        error=str(exc)), 400)
+                self.limiter.record_success(reg_key)
+                auditlog.log(self.db, "register_invited",
+                             user["org_id"], user["id"],
+                             detail="rol: " + user["role"])
+                token = auth.create_session(self.db, user["id"])
+                return self._redirect("/projects",
+                                      self._session_cookie(token))
             try:
                 user = auth.register(self.db, form.get("org", ""),
                                      form.get("email", ""),
@@ -353,8 +459,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_html(templates.register_page(
                     error=str(exc), form=form), 400)
             self.limiter.record_success(reg_key)
+            auditlog.log(self.db, "register", user["org_id"], user["id"],
+                         detail=f"org: {user['org_name']}")
             token = auth.create_session(self.db, user["id"])
             return self._redirect("/projects", self._session_cookie(token))
+        if len(parts) == 2 and parts[0] == "reset":
+            # Parola sıfırlama (tek kullanımlık token ile)
+            form = self._form(body)
+            user = auth.consume_password_reset(
+                self.db, parts[1], form.get("password", ""))
+            if not user:
+                return self._send_html(templates.error_page(
+                    None, 400, "Sıfırlama bağlantısı geçersiz veya süresi "
+                               "dolmuş, ya da parola çok kısa."), 400)
+            auditlog.log(self.db, "password_reset", user["org_id"],
+                         user["id"])
+            return self._send_html(templates.login_page(
+                error="Parolanız güncellendi — yeni parolanızla giriş "
+                      "yapın."))
 
         user = self._user()
         if not user:
@@ -375,6 +497,8 @@ class Handler(BaseHTTPRequestHandler):
                  (form.get("description") or "").strip()[:300],
                  form.get("preset", "generic") or "generic",
                  user["id"], utcnow()))
+            auditlog.log(self.db, "project_create", user["org_id"],
+                         user["id"], "project", pid, name[:80])
             return self._redirect(f"/projects/{pid}")
 
         if len(parts) == 3 and parts[0] == "projects" and parts[2] == "packages":
@@ -382,6 +506,13 @@ class Handler(BaseHTTPRequestHandler):
             if not project:
                 return self._send_html(templates.error_page(
                     user, 404, "Proje bulunamadı."), 404)
+            warn = self._ops_warning()
+            if warn:
+                return self._send_html(templates.project_page(
+                    user, project,
+                    self.db.project_packages(user["org_id"], project["id"]),
+                    self.db.project_runs(user["org_id"], project["id"]),
+                    error=warn), 507)
             ctype = self.headers.get("Content-Type", "")
             if "multipart/form-data" not in ctype:
                 return self._send_html(templates.project_page(
@@ -407,6 +538,11 @@ class Handler(BaseHTTPRequestHandler):
                  meta["display_name"], meta["storage_path"],
                  meta["file_count"], meta["size_bytes"], user["id"],
                  utcnow()))
+            auditlog.log(self.db, "package_upload", user["org_id"],
+                         user["id"], "package", meta["id"],
+                         f"{meta['file_count']} dosya, "
+                         f"{meta['size_bytes']} bayt")
+            invalidate_size_cache()      # kota kontrolü bayatlamasın
             return self._redirect(f"/projects/{project['id']}")
 
         if len(parts) == 3 and parts[0] == "projects" and parts[2] == "runs":
@@ -414,6 +550,13 @@ class Handler(BaseHTTPRequestHandler):
             if not project:
                 return self._send_html(templates.error_page(
                     user, 404, "Proje bulunamadı."), 404)
+            warn = self._ops_warning()
+            if warn:
+                return self._send_html(templates.project_page(
+                    user, project,
+                    self.db.project_packages(user["org_id"], project["id"]),
+                    self.db.project_runs(user["org_id"], project["id"]),
+                    error=warn), 507)
             form = self._form(body)
             package = self.db.get_package(user["org_id"],
                                           form.get("package", ""))
@@ -440,7 +583,174 @@ class Handler(BaseHTTPRequestHandler):
                  "queued", form.get("preset", "generic") or "generic",
                  compare, (form.get("brand") or "").strip()[:80], utcnow()))
             self.runner.enqueue(run_id)
+            auditlog.log(self.db, "run_start", user["org_id"], user["id"],
+                         "run", run_id,
+                         f"paket {package['id']}, ön ayar "
+                         f"{form.get('preset', 'generic')}")
             return self._redirect(f"/runs/{run_id}")
+
+        # ---- koşum yeniden başlatma (hata → kuyruğa geri) --------------
+        if len(parts) == 3 and parts[0] == "runs" and parts[2] == "retry":
+            run = self.db.get_run(user["org_id"], parts[1])
+            if not run:
+                return self._send_html(templates.error_page(
+                    user, 404, "Koşum bulunamadı."), 404)
+            if run["status"] != "error":
+                return self._redirect(f"/runs/{parts[1]}")
+            self.runner.retry(parts[1])
+            auditlog.log(self.db, "run_retry", user["org_id"], user["id"],
+                         "run", parts[1])
+            return self._redirect(f"/runs/{parts[1]}")
+
+        # ---- koşum silme (owner; fiziksel + denetlenebilir) -----------
+        if len(parts) == 3 and parts[0] == "runs" and parts[2] == "delete":
+            run = self.db.get_run(user["org_id"], parts[1])
+            if not run:
+                return self._send_html(templates.error_page(
+                    user, 404, "Koşum bulunamadı."), 404)
+            if self._require_owner(user):
+                return None
+            if run.get("engine_run_id"):
+                delete_tree_safely(
+                    runs_dir(self.data_root, run["org_id"],
+                             run["project_id"]) / run["engine_run_id"],
+                    self.data_root)
+            self.db.execute("DELETE FROM runs WHERE id=? AND org_id=?",
+                            (parts[1], user["org_id"]))
+            auditlog.log(self.db, "run_delete", user["org_id"], user["id"],
+                         "run", parts[1],
+                         f"{run.get('findings_total')} bulgu, karar "
+                         f"{run.get('verdict')}")
+            invalidate_size_cache()
+            return self._redirect(f"/projects/{run['project_id']}")
+
+        # ---- paket silme (owner; koşumsuz paket) ----------------------
+        if (len(parts) == 5 and parts[0] == "projects"
+                and parts[2] == "packages" and parts[4] == "delete"):
+            project = self.db.org_project(user["org_id"], parts[1])
+            package = self.db.get_package(user["org_id"], parts[3])
+            if not project or not package or \
+                    package["project_id"] != project["id"]:
+                return self._send_html(templates.error_page(
+                    user, 404, "Paket bulunamadı."), 404)
+            if self._require_owner(user):
+                return None
+            has_runs = self.db.one(
+                "SELECT id FROM runs WHERE package_id=? AND org_id=?",
+                (package["id"], user["org_id"]))
+            if has_runs:
+                return self._send_html(templates.error_page(
+                    user, 409, "Pakete ait denetim koşumları var — önce "
+                               "koşumları silin (rapor geçmişi yanlışlıkla "
+                               "silinmesin diye korunur)."), 409)
+            # storage_path veri köküne göredir; silme yine kökle hapsedilir
+            delete_tree_safely(self.data_root / package["storage_path"],
+                               self.data_root)
+            self.db.execute("DELETE FROM packages WHERE id=? AND org_id=?",
+                            (package["id"], user["org_id"]))
+            auditlog.log(self.db, "package_delete", user["org_id"],
+                         user["id"], "package", package["id"],
+                         f"{package['file_count']} dosya silindi "
+                         f"(fiziksel)")
+            invalidate_size_cache()
+            return self._redirect(f"/projects/{project['id']}")
+
+        # ---- proje silme (owner; paketsiz proje) ----------------------
+        if len(parts) == 3 and parts[0] == "projects" and parts[2] == "delete":
+            project = self.db.org_project(user["org_id"], parts[1])
+            if not project:
+                return self._send_html(templates.error_page(
+                    user, 404, "Proje bulunamadı."), 404)
+            if self._require_owner(user):
+                return None
+            has_pkg = self.db.one(
+                "SELECT id FROM packages WHERE project_id=? AND org_id=?",
+                (project["id"], user["org_id"]))
+            if has_pkg:
+                return self._send_html(templates.error_page(
+                    user, 409, "Projede paket var — önce paketleri ve "
+                               "koşumları silin."), 409)
+            self.db.execute("DELETE FROM projects WHERE id=? AND org_id=?",
+                            (project["id"], user["org_id"]))
+            auditlog.log(self.db, "project_delete", user["org_id"],
+                         user["id"], "project", project["id"],
+                         project["name"][:80])
+            return self._redirect("/projects")
+
+        # ---- kullanıcı yönetimi (owner) --------------------------------
+        if parts == ["users", "invite"]:
+            if self._require_owner(user):
+                return None
+            form = self._form(body)
+            role = form.get("role", "member")
+            try:
+                token = auth.create_invitation(
+                    self.db, user["org_id"], form.get("email", ""),
+                    role if role in ("owner", "member") else "member",
+                    user["id"])
+            except auth.AuthError as exc:
+                return self._send_html(templates.users_page(
+                    user,
+                    self.db.query(
+                        "SELECT id, email, role, created_at FROM users "
+                        "WHERE org_id=? ORDER BY created_at",
+                        (user["org_id"],)),
+                    auth.org_invitations(self.db, user["org_id"]),
+                    error=str(exc)), 400)
+            auditlog.log(self.db, "invite_create", user["org_id"],
+                         user["id"], "invitation", form.get("email", ""),
+                         f"rol: {role}")
+            link = f"/register?invite={token}"
+            return self._send_html(templates.users_page(
+                user,
+                self.db.query(
+                    "SELECT id, email, role, created_at FROM users "
+                    "WHERE org_id=? ORDER BY created_at", (user["org_id"],)),
+                auth.org_invitations(self.db, user["org_id"]),
+                notice=f"Davet bağlantısı üretildi (24 saat geçerli). "
+                       f"Güvenli bir kanaldan davet edilecek kişiye iletin: "
+                       f"{link}"))
+        if len(parts) == 3 and parts[0] == "users" and parts[2] == "reset":
+            if self._require_owner(user):
+                return None
+            target = self.db.one(
+                "SELECT * FROM users WHERE id=? AND org_id=?",
+                (parts[1], user["org_id"]))
+            if not target:
+                return self._send_html(templates.error_page(
+                    user, 404, "Kullanıcı bulunamadı."), 404)
+            token = auth.create_password_reset(self.db, target["id"])
+            link = f"/reset/{token}"
+            return self._send_html(templates.users_page(
+                user,
+                self.db.query(
+                    "SELECT id, email, role, created_at FROM users "
+                    "WHERE org_id=? ORDER BY created_at", (user["org_id"],)),
+                auth.org_invitations(self.db, user["org_id"]),
+                notice=f"Parola sıfırlama bağlantısı üretildi (30 dk "
+                       f"geçerli, tek kullanımlık). Kullanıcıya güvenli "
+                       f"kanaldan iletin: {link}"))
+        if len(parts) == 3 and parts[0] == "users" and parts[2] == "role":
+            if self._require_owner(user):
+                return None
+            form = self._form(body)
+            new_role = form.get("role", "")
+            target = self.db.one(
+                "SELECT * FROM users WHERE id=? AND org_id=?",
+                (parts[1], user["org_id"]))
+            if not target or new_role not in ("owner", "member"):
+                return self._send_html(templates.error_page(
+                    user, 400, "Geçersiz kullanıcı veya rol."), 400)
+            if target["id"] == user["id"] and new_role != "owner":
+                return self._send_html(templates.error_page(
+                    user, 400, "Kendi owner rolünüzü düşüremezsiniz "
+                               "(kuruluş yöneticisiz kalmasın)."), 400)
+            self.db.execute("UPDATE users SET role=? WHERE id=?",
+                            (new_role, target["id"]))
+            auditlog.log(self.db, "role_change", user["org_id"], user["id"],
+                         "user", target["id"],
+                         f"{target['role']} → {new_role}")
+            return self._redirect("/users")
 
         return self._send_html(templates.error_page(user, 404,
                                                     "Sayfa bulunamadı."), 404)
@@ -455,11 +765,14 @@ class _BadRequest(Exception):
 
 
 def create_app(db: Database, data_root: Path,
-               static_dir: Path | None = None, port: int = 0
+               static_dir: Path | None = None, port: int = 0,
+               behind_proxy: bool = False, quota_bytes: int = 0
                ) -> ThreadingHTTPServer:
     Handler.db = db
     Handler.data_root = Path(data_root)
     Handler.static_dir = Path(static_dir or Path(__file__).parent / "static")
     Handler.runner = AuditRunner(db, Handler.data_root)
     Handler.limiter = _RateLimiter()   # sunucu örneği başına taze limitçi
+    Handler.behind_proxy = behind_proxy
+    Handler.quota_bytes = quota_bytes
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)

@@ -12,6 +12,9 @@ Depo düzeni: <data>/orgs/<org>/projects/<proje>/packages/<paket-id>/...
 from __future__ import annotations
 
 import io
+import os
+import shutil
+import time
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -113,7 +116,10 @@ def save_upload(data_root: Path, org_id: str, project_id: str,
             (root / safe).write_bytes(content)
             count += 1
     return {
-        "id": package_id, "display_name": display, "storage_path": str(root),
+        "id": package_id, "display_name": display,
+        # Göreli yol: yedekten geri yüklemede (farklı veri kökü) geçerli
+        # kalır; kullananlar data_root ile birleştirir.
+        "storage_path": root.relative_to(Path(data_root)).as_posix(),
         "file_count": count, "size_bytes": total,
     }
 
@@ -150,3 +156,65 @@ def _extract_zip(buf: io.BytesIO, root: Path) -> tuple[int, int, str]:
             if not top_name:
                 top_name = rel.parts[0] if len(rel.parts) > 1 else ""
     return count, total, top_name
+
+
+# ------------------------------------------------------ silme & disk/kota
+
+_SIZE_CACHE: dict = {"p": None, "t": 0.0, "n": 0}
+
+
+def delete_tree_safely(path: str | Path, data_root: str | Path) -> None:
+    """Veri kökünün ALTINDAKİ bir ağacı fiziksel olarak siler.
+
+    Güvenlik: hedef resolve edildiğinde data_root içinde olmalı ve
+    data_root'un kendisi / backups / orgs kök dizini ASLA silinemez.
+    Yalnızca orgs/<org>/... altındaki paket veya koşum dizinleri silinir.
+    """
+    root = Path(data_root).resolve()
+    target = Path(path).resolve()
+    if target == root or target.parent == root:
+        raise StorageError("Veri kökünün kendisi silinemez")
+    if not str(target).startswith(str(root / "orgs") + os.sep):
+        raise StorageError("Silme yolu orgs/ altına hapsedilmiş değildir")
+    if target == (root / "orgs"):
+        raise StorageError("orgs kökü silinemez")
+    if not target.exists():
+        return
+    shutil.rmtree(target)
+
+
+def tree_size_bytes(path: Path, cache_s: float = 60.0) -> int:
+    """Bir ağacın toplam boyutu (bayt) — kısa süreli önbellekli."""
+    now = time.monotonic()
+    if _SIZE_CACHE["p"] == path and now - _SIZE_CACHE["t"] < cache_s:
+        return _SIZE_CACHE["n"]
+    total = 0
+    p = Path(path)
+    if p.is_dir():
+        for f in p.rglob("*"):
+            try:
+                if f.is_file():
+                    total += f.stat().st_size
+            except OSError:
+                pass                     # yarım kalmış/paralel silinen dosya
+    _SIZE_CACHE.update(p=p, t=now, n=total)
+    return total
+
+
+def disk_state(data_root: Path, quota_bytes: int = 0) -> dict:
+    """Disk doluluğu ve kota durumu — arayüz uyarısı ve yük alma kapısı."""
+    usage = shutil.disk_usage(str(data_root))
+    used = tree_size_bytes(Path(data_root) / "orgs")
+    free = usage.free
+    pct = round(100 * (usage.total - usage.free) / max(usage.total, 1), 1)
+    quota_exceeded = quota_bytes > 0 and used > quota_bytes
+    disk_low = pct >= 90.0 or free < 512 * 1024 * 1024   # %90 veya <512 MB
+    return {"used_bytes": used, "free_bytes": free,
+            "disk_percent": pct, "quota_bytes": quota_bytes,
+            "quota_exceeded": quota_exceeded, "disk_low": disk_low}
+
+
+def invalidate_size_cache() -> None:
+    """orgs/ boyut önbelleğini düşür — yükleme/silme sonrası kota kontrolü
+    bayat değerle geçmesin diye çağrılır."""
+    _SIZE_CACHE["p"] = None

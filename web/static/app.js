@@ -111,3 +111,13 @@ function $(sel, root) { return (root || document).querySelector(sel); }
     });
   });
 })();
+
+/* --- yıkıcı formlar için onay (data-confirm="...") — CSP inline-handler
+   izin vermediği için event delegation ile --- */
+document.addEventListener("submit", function (ev) {
+  var f = ev.target;
+  if (f && f.getAttribute && f.getAttribute("data-confirm") &&
+      !window.confirm(f.getAttribute("data-confirm"))) {
+    ev.preventDefault();
+  }
+});

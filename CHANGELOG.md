@@ -1,5 +1,42 @@
 # Kanıtİzi Değişim Günlüğü
 
+## 4.2.0 (2026-10-31)
+
+**Kontrollü pilot için operasyonel hazırlık** — motor ve v4.1 güvenlik
+durusu DEĞİŞMEDİ; tamamı stdlib:
+
+- **Yedekleme (web/backup.py):** `VACUUM INTO` ile tutarlı SQLite kopyası
+  + orgs/ ağacı + dosya başına SHA-256 manifest'i tek zip'te; açılışta ve
+  aralıklı otomatik yedek (daemon thread), son N yedek tutulur.
+  Geri yükleme önce bütünlüğü doğrular, dolu hedefe yazmayı reddeder,
+  eski mutlak storage_path kayıtlarını hedef köke uyarlar.
+- **Silme politikası:** koşum/paket/proje silme owner'a özgü, fiziksel ve
+  denetim kayıtlı; koşumlu paket / paketli proje silinemez; silme yolu
+  orgs/ altına hapsedilir (delete_tree_safely).
+- **Kullanıcı yönetimi:** org-içi davet (24 saat, e-posta eşleşmeli, tek
+  kullanımlık, token DB'de hash'li) ve owner/member rol yönetimi;
+  parola sıfırlama tek kullanımlık 30 dk bağlantıyla (owner arayüzü veya
+  `webapp.py --reset-password` operatör aracı; e-posta gönderimi YOK —
+  yol haritası). Parola değişince tüm oturumlar düşer.
+- **Kuyruk dayanıklılığı:** watchdog — 30 dk aşan 'running' koşumları
+  hataya çevirir (işçinin koşullu yazımıyla çakışmaz); 'Yeniden dene'
+  akışı (retry) hatalı koşumu yeniden kuyruğa alır.
+- **Denetim kaydı:** audit_log tablosu + owner için /audit-log sayfası
+  (giriş, yükleme, koşum, silme, davet, rol, parola olayları; satırlar
+  silinemez, içeriğe değil kimliklere yazılır).
+- **Kaynak yönetimi:** orgs/ kotası (--quota-gb, aşınca yükleme/koşum
+  507), disk doluluğu uyarısı (%90 / <512 MB), paketler artık veri
+  köküne GÖRELİ yolla saklanır (geri yükleme taşınabilirliği).
+- **Dağıtıma hazırlık:** `--behind-proxy` (Secure çerez + XFF istemci
+  IP'si), oturum gerektirmeyen /healthz sondası, docs/DEPLOYMENT.md
+  (ters vekil, süreç yönetimi, yedek/geri yükleme prosedürü, pilot
+  kontrol listesi).
+- Testler: 103 → 116 (+13): yedek/geri yükleme bütünlüğü GERÇEK dosya
+  sistemiyle roundtrip, bozuk yedek reddi, dolu hedefe reddi, davet/
+  sıfırlama/rol akışları, silme politikası + audit, watchdog, retry,
+  kota 507, healthz, proxy modu (Secure çerez http'de gönderilmez,
+  XFF ayrı IP bucket'ı).
+
 ## 4.1.0 (2026-10-31)
 
 **Pilot öncesi güvenlik sertleştirme** — kod denetimi (saldırgan gözüyle)
