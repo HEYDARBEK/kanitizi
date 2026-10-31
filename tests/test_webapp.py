@@ -97,8 +97,10 @@ class AuthUnitTests(unittest.TestCase):
         token = auth.create_session(db, user["id"])
         got = auth.session_user(db, token)
         self.assertEqual(got["email"], "x@y.com")
-        # süresi geçmiş oturum reddedilir
-        db.execute("UPDATE sessions SET expires_at=1 WHERE token=?", (token,))
+        # süresi geçmiş oturum reddedilir (belirteç DB'de özetiyle tutulur;
+        # güncelleme ham belirteçle değil kullanıcıyla yapılır)
+        db.execute("UPDATE sessions SET expires_at=1 WHERE user_id=?",
+                   (user["id"],))
         self.assertIsNone(auth.session_user(db, token))
         self.assertIsNone(auth.session_user(db, None))
 

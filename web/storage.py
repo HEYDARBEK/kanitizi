@@ -21,6 +21,10 @@ MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_TOTAL_BYTES = 200 * 1024 * 1024
 MAX_MEMBERS = 2000
 MAX_NAME_LEN = 120
+# Windows ayrılmış aygıt adları — dosya olarak yaratılmaları sorun çıkarır
+_RESERVED_STEMS = ({"CON", "PRN", "AUX", "NUL"}
+                   | {f"COM{i}" for i in range(1, 10)}
+                   | {f"LPT{i}" for i in range(1, 10)})
 
 
 class StorageError(ValueError):
@@ -36,6 +40,11 @@ def sanitize_name(filename: str) -> str:
         raise StorageError(f"Geçersiz dosya adı: {filename!r}")
     if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in name):
         raise StorageError(f"Geçersiz dosya adı: {filename!r}")
+    if name.endswith(".") or name.endswith(" "):
+        raise StorageError(f"Geçersiz dosya adı (sondaki nokta/boşluk): "
+                           f"{filename!r}")
+    if name.split(".")[0].upper() in _RESERVED_STEMS:
+        raise StorageError(f"Ayrılmış aygıt adı reddedildi: {filename!r}")
     return name
 
 
@@ -131,7 +140,12 @@ def _extract_zip(buf: io.BytesIO, root: Path) -> tuple[int, int, str]:
                 raise StorageError("Zip açılmış toplam boyut sınırını aşıyor")
             dest = root / Path(*rel.parts)
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(zf.read(info.filename))
+            data = zf.read(info.filename)
+            if len(data) > MAX_FILE_BYTES:
+                # merkez dizin beyanı yalan söylüyorsa (zip bombası derinliği)
+                raise StorageError(
+                    f"Zip üyesi gerçek boyutu aşıyor: {info.filename!r}")
+            dest.write_bytes(data)
             count += 1
             if not top_name:
                 top_name = rel.parts[0] if len(rel.parts) > 1 else ""

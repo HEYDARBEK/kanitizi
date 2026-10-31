@@ -1,9 +1,13 @@
 """Kimlik doğrulama — PBKDF2 parola, sunucu tarafı oturumları.
 
-- Parola: PBKDF2-HMAC-SHA256, 16 bayt tuz, 240_000 iterasyon,
-  sabit süreli karşılaştırma (hmac.compare_digest).
-- Oturum: 32 bayt rastgele belirteç, sunucuda sessions tablosunda,
-  7 gün ömür; istemcide HttpOnly + SameSite=Strict tanımlama bilgisi.
+- Parola: PBKDF2-HMAC-SHA256, 16 bayt tuz, 600_000 iterasyon (OWASP 2023),
+  sabit süreli karşılaştırma (hmac.compare_digest). Doğrulama, kayıttaki
+  iterasyon sayısını okur — eski özetler yine doğrulanır.
+- Oturum: 32 bayt rastgele belirteç; DB'de yalnız SHA-256 ÖZETİ saklanır
+  (veritabanı sızsa bile çerezler geçerli olmaz). 7 gün ömür; istemcide
+  HttpOnly + SameSite=Strict.
+- Zamanlama eşitleme: bilinmeyen e-postada da sahte bir PBKDF2 koşar —
+  kullanıcı sayımına (enumeration) karşı yanıt süresi eşitlenir.
 - Kayıt: organizasyon + ilk kullanıcı (rol: owner) birlikte oluşur —
   organizasyon bazlı veri ayrımının kökü.
 """
@@ -18,7 +22,7 @@ import time
 
 from .db import Database, new_id, utcnow
 
-PBKDF2_ITERATIONS = 240_000
+PBKDF2_ITERATIONS = 600_000
 SESSION_TTL_S = 7 * 24 * 3600
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
 
@@ -42,6 +46,17 @@ def verify_password(password: str, stored: str) -> bool:
         return hmac.compare_digest(dk.hex(), dk_hex)
     except (ValueError, TypeError):
         return False
+
+
+_dummy_hash_cache: str | None = None
+
+
+def _dummy_verify(password: str) -> None:
+    """Zamanlama eşitleme: bilinmeyen kullanıcıda da PBKDF2 maliyeti öde."""
+    global _dummy_hash_cache
+    if _dummy_hash_cache is None:
+        _dummy_hash_cache = hash_password("timing-equalization-dummy")
+    verify_password(password, _dummy_hash_cache)
 
 
 def _validate(email: str, password: str, org_name: str) -> None:
@@ -85,17 +100,25 @@ def login(db: Database, email: str, password: str) -> dict | None:
         "SELECT u.*, o.name AS org_name, o.brand AS org_brand, "
         "o.plan AS org_plan FROM users u "
         "JOIN organizations o ON o.id=u.org_id WHERE u.email=?", (email,))
-    if not user or not verify_password(password or "",
-                                       user["password_hash"]):
+    if not user:
+        _dummy_verify(password or "")   # zamanlama eşitleme (enumeration)
+        return None
+    if not verify_password(password or "", user["password_hash"]):
         return None
     return user
+
+
+def _token_hash(token: str) -> str:
+    """Oturum belirteci DB'de özetiyle saklanır (çıerez değildir)."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def create_session(db: Database, user_id: str) -> str:
     token = secrets.token_urlsafe(32)
     db.execute("INSERT INTO sessions(token, user_id, expires_at, created_at) "
                "VALUES(?,?,?,?)",
-               (token, user_id, time.time() + SESSION_TTL_S, utcnow()))
+               (_token_hash(token), user_id,
+                time.time() + SESSION_TTL_S, utcnow()))
     return token
 
 
@@ -104,10 +127,11 @@ def session_user(db: Database, token: str | None) -> dict | None:
         return None
     row = db.one(
         "SELECT s.expires_at, u.id AS user_id FROM sessions s "
-        "JOIN users u ON u.id=s.user_id WHERE s.token=?", (token,))
+        "JOIN users u ON u.id=s.user_id WHERE s.token=?", (_token_hash(token),))
     if not row or row["expires_at"] < time.time():
         if row:
-            db.execute("DELETE FROM sessions WHERE token=?", (token,))
+            db.execute("DELETE FROM sessions WHERE token=?",
+                       (_token_hash(token),))
         return None
     return db.one(
         "SELECT u.*, o.name AS org_name, o.brand AS org_brand, "
@@ -118,7 +142,7 @@ def session_user(db: Database, token: str | None) -> dict | None:
 
 def delete_session(db: Database, token: str | None) -> None:
     if token:
-        db.execute("DELETE FROM sessions WHERE token=?", (token,))
+        db.execute("DELETE FROM sessions WHERE token=?", (_token_hash(token),))
 
 
 def purge_expired_sessions(db: Database) -> None:

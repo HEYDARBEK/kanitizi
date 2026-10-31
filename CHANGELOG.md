@@ -1,5 +1,32 @@
 # Kanıtİzi Değişim Günlüğü
 
+## 4.1.0 (2026-10-31)
+
+**Pilot öncesi güvenlik sertleştirme** — kod denetimi (saldırgan gözüyle)
+sonucunda bulunan ve düzeltilen açıklar; motor ve arayüz davranışı korundu:
+
+- Oturum belirteçleri DB'de artık SHA-256 özetiyle saklanır (veritabanı
+  sızıntısında çerezler geçersiz). PBKDF2 iterasyonu 240k → 600k
+  (OWASP 2023). Bilinmeyen e-postada giriş süresi sahte PBKDF2 ile
+  eşitlenir (kullanıcı sayımı / timing).
+- Content-Length zehirlenmesi: negatif veya sayısal olmayan değerler
+  artık 400 döner (önce `read(-1)` ile iş parçacığı sonsuz bloklanırdı);
+  soket zaman aşımı 120 s (slowloris'e karşı).
+- 500 sayfaları istisna ayrıntısını (iç yol/SQL) sızdırmaz: ayrıntı
+  sunucu kaydına, kullanıcıya iz kodu döner.
+- Yeniden başlatma kurtarması: bellek-içi kuyruk boşaldığından eski
+  queued/running koşumlar açılışta hataya çevrilir (arayüz sonsuz
+  'çalışıyor' göstermez).
+- Kayıt uç noktasına IP hız sınırı (toplu sahte organizasyon açılmasına
+  karşı); kimlik doğrulamalı yanıtlarda Cache-Control: no-store (raporlar
+  tarayıcı önbelleğine düşmez).
+- Yükleme sertleştirmesi: Windows ayrılmış aygıt adları (CON, COM1…),
+  sondaki nokta içeren adlar reddedilir; zip üyesi okuma-sonrası boyut
+  doğrulaması (merkez dizin beyanı yanıltıcısına karşı derinlik).
+- Testler: 90 → 103 (+13 güvenlik testi; gerçek soketle CL zehirlenmesi,
+  oturum-hash, restart kurtarması, 500 sızıntısı, kayıt limiti, dosya adı
+  sertleştirmesi).
+
 ## 4.0.0 (2026-10-30)
 
 **Web uygulaması MVP** — localhost aracından çok kullanıcılı ürüne

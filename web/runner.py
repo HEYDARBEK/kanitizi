@@ -28,6 +28,17 @@ class AuditRunner:
     def __init__(self, db: Database, data_root: Path):
         self.db = db
         self.data_root = Path(data_root)
+        # Yeniden başlatma kurtarması: kuyruk bellek-içi olduğundan eski
+        # 'queued'/'running' koşumlar asla tamamlanmaz. Arayüz sonsuz
+        # 'çalışıyor' göstermesin diye dürüstçe hataya çevrilir; kullanıcı
+        # koşumu yeniden başlatır. (Çöken koşumun kısmi çıktı klasörü
+        # kalabilir — salt-okunur kanıt zaten öncesi/sonrası hash'le
+        # taşındığından güvenilirlik etkilenmez.)
+        db.execute(
+            "UPDATE runs SET status='error', "
+            "error='Sunucu yeniden başlatıldı — koşumu yeniden başlatın.', "
+            "finished_at=? WHERE status IN ('queued','running')",
+            (utcnow(),))
         self._queue: queue.Queue[str] = queue.Queue()
         self._workers = [
             threading.Thread(target=self._worker, daemon=True,

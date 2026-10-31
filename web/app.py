@@ -18,6 +18,7 @@ from __future__ import annotations
 import io
 import json
 import time
+import traceback
 import urllib.parse
 import zipfile
 from http.cookies import SimpleCookie
@@ -77,6 +78,9 @@ class Handler(BaseHTTPRequestHandler):
     static_dir: Path = None      # type: ignore[assignment]
     server_version = "KanitiziWeb/1.0"   # başlık latin-1: ASCII olmalı
     limiter: "_RateLimiter" = _RateLimiter()
+    # Soket zaman aşımı (saniye): yavaş/açıkta bekleten istemciler (slowloris)
+    # iş parçacığını sonsuz tutmasın; süre dolunca bağlantı kapanır.
+    timeout = 120
 
     def log_message(self, format, *args):   # noqa: A002 — temel sınıf adı
         pass
@@ -116,6 +120,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin")
+        # Kimlik doğrulamalı yanıtlar tarayıcı önbelleğine düşmesin
+        # (raporlar müşteri verisi taşır)
+        self.send_header("Cache-Control", "no-store")
         for k, v in (extra or []):
             self.send_header(k, v)
         self.end_headers()
@@ -142,7 +149,13 @@ class Handler(BaseHTTPRequestHandler):
                 f"SameSite=Strict; Max-Age={auth.SESSION_TTL_S}")
 
     def _read_body(self) -> bytes:
-        length = int(self.headers.get("Content-Length", 0))
+        raw = self.headers.get("Content-Length", "0")
+        try:
+            length = int(raw)
+        except (TypeError, ValueError):
+            raise _BadRequest()      # sayısal olmayan CL → 400, asla takılma
+        if length < 0:
+            raise _BadRequest()      # negatif CL read(-1) = EOF'ya kadar blok
         if length > MAX_BODY:
             raise _TooLarge()
         return self.rfile.read(length) if length else b""
@@ -160,11 +173,34 @@ class Handler(BaseHTTPRequestHandler):
         except _TooLarge:
             self._send_html(templates.error_page(None, 413, "Yükleme çok büyük."),
                             413)
+        except _BadRequest:
+            self._send_html(templates.error_page(None, 400, "Geçersiz istek."),
+                            400)
         except Exception as exc:  # beklenmeyen hata: izle, kapatma
-            import traceback
-            traceback.print_exc()
-            self._send_html(templates.error_page(self._user(), 500,
-                                                 f"Sunucu hatası: {exc}"), 500)
+            self._server_error(exc)
+
+    def _server_error(self, exc: Exception) -> None:
+        """500 — ayrıntı yalnız sunucu kaydına; kullanıcıya iz kodu döner.
+
+        İstisna iletisi iç yol/SQL parçası içerebileceğinden yanıt gövdesine
+        asla yazılmaz (bilgi sızıntısı). Kullanıcı destek için iz kodunu verir.
+        """
+        err_id = new_id()[:8]
+        print(f"[kanitizi-web][hata {err_id}] {self.command} {self.path}: "
+              f"{type(exc).__name__}: {exc}", flush=True)
+        traceback.print_exc()
+        try:
+            user = self._user()
+        except Exception:
+            user = None
+        try:
+            self._send_html(templates.error_page(
+                user, 500,
+                "Sunucu hatası — lütfen tekrar deneyin. "
+                f"Sorun sürerse destek ekibine şu iz kodunu iletin: {err_id}"),
+                500)
+        except Exception:
+            pass
 
     def _route_get(self):
         path = urllib.parse.urlparse(self.path).path
@@ -264,16 +300,16 @@ class Handler(BaseHTTPRequestHandler):
         except _TooLarge:
             return self._send_html(templates.error_page(
                 None, 413, "Yükleme çok büyük."), 413)
+        except _BadRequest:
+            return self._send_html(templates.error_page(
+                None, 400, "Geçersiz istek."), 400)
         try:
             if not self._origin_ok():
                 return self._send_html(templates.error_page(
                     self._user(), 403, "Origin reddedildi."), 403)
             self._route_post(body)
         except Exception as exc:
-            import traceback
-            traceback.print_exc()
-            self._send_html(templates.error_page(self._user(), 500,
-                                                 f"Sunucu hatası: {exc}"), 500)
+            self._server_error(exc)
 
     def _route_post(self, body: bytes):
         path = urllib.parse.urlparse(self.path).path
@@ -298,6 +334,14 @@ class Handler(BaseHTTPRequestHandler):
             token = auth.create_session(self.db, user["id"])
             return self._redirect("/projects", self._session_cookie(token))
         if parts and parts[0] == "register":
+            # Kayıt hız sınırı: açık uç nokta üzerinden toplu sahte
+            # organizasyon açılmasın (IP başına başarısız deneme sayacı;
+            # başarılı kayıt sayacı sıfırlar).
+            reg_key = "reg:" + self._client_ip
+            if self.limiter.locked(reg_key):
+                return self._send_html(templates.register_page(
+                    error="Çok fazla kayıt denemesi — 5 dakika sonra "
+                          "tekrar deneyin."), 429)
             form = self._form(body)
             try:
                 user = auth.register(self.db, form.get("org", ""),
@@ -305,8 +349,10 @@ class Handler(BaseHTTPRequestHandler):
                                      form.get("password", ""),
                                      form.get("brand", ""))
             except auth.AuthError as exc:
+                self.limiter.record_fail(reg_key)
                 return self._send_html(templates.register_page(
                     error=str(exc), form=form), 400)
+            self.limiter.record_success(reg_key)
             token = auth.create_session(self.db, user["id"])
             return self._redirect("/projects", self._session_cookie(token))
 
@@ -401,6 +447,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class _TooLarge(Exception):
+    pass
+
+
+class _BadRequest(Exception):
     pass
 
 
