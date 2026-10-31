@@ -37,6 +37,7 @@ def page(title: str, body: str, user: dict | None = None,
     </svg><span>Kanıtİzi</span></a>
   <div class="nav-right">
     {admin_links}
+    <a href="/standards" title="Standart kataloğu ve destek seviyeleri">Standartlar</a>
     <span class="nav-org" title="Organizasyon">{e(user['org_name'])}
       <small>· {e(user.get('org_plan', 'pilot'))}</small></span>
     <span class="nav-user">{e(user['email'])}</span>
@@ -134,6 +135,75 @@ kullanın.</p>
 </form>
 <p class="muted">Zaten hesabınız var mı? <a href="/login">Giriş yapın</a></p>
 </div>""", flash=error)
+
+
+def standards_page(user: dict, catalog_rows: list[dict],
+                   level_labels: dict) -> bytes:
+    """Standart kataloğu sayfası — destek seviyeleri ve kapsam şeffaflığı.
+
+    catalog_rows: kanitizi.presets.catalog() çıktısı; level_labels:
+    LEVEL_LABELS sözlüğü (kod → etiket/anlam).
+    """
+    from kanitizi.presets import FULL, PARTIAL, PLANNED
+    lvl_badge = {
+        FULL: '<span class="badge badge-ok">İzlenebilirlik profili</span>',
+        PARTIAL: '<span class="badge badge-P2">Yapısal alt küme</span>',
+        PLANNED: '<span class="badge badge-muted">Yol haritasında</span>',
+    }
+    meaning = "".join(
+        f"<div class='card'><h3>{e(level_labels[lvl]['label'])}</h3>"
+        f"<p>{e(level_labels[lvl]['meaning'])}</p></div>"
+        for lvl in (FULL, PARTIAL, PLANNED))
+    rows = ""
+    for s in catalog_rows:
+        cov = s.get("coverage")
+        cov_html = ""
+        if cov:
+            cov_html = (f"<small class='muted'>Denetler: "
+                        f"{e(cov['denetler'])}</small><br>"
+                        f"<small class='muted'>Denetlemez: "
+                        f"{e(cov['denetlemez'])}</small>")
+        src = s.get("source")
+        src_html = (f"<a href='{e(src)}' rel='noopener' target='_blank'>"
+                    f"yayıncı</a> <small class='muted'>(doğrulandı "
+                    f"{e(s.get('verified', '—'))})</small>") if src \
+            else "<span class='muted'>—</span>"
+        note = f"<br><small class='muted'>{e(s['note'])}</small>" \
+            if s.get("note") else ""
+        rows += (
+            f"<tr><td><code>{e(s['code'])}</code></td>"
+            f"<td>{lvl_badge.get(s['support'], e(s['support']))}</td>"
+            f"<td>{e(s['title'])}{note}</td>"
+            f"<td>{e(s.get('edition', '—'))}</td>"
+            f"<td>{e(s.get('publisher', '—'))}</td>"
+            f"<td>{cov_html or '<span class=\"muted\">—</span>'}</td>"
+            f"<td>{src_html}</td></tr>")
+    n_full = sum(1 for s in catalog_rows if s["support"] == FULL)
+    n_part = sum(1 for s in catalog_rows if s["support"] == PARTIAL)
+    n_plan = sum(1 for s in catalog_rows if s["support"] == PLANNED)
+    return page("Standart kataloğu", f"""
+<h1>Standart kataloğu</h1>
+<p class="muted">{n_full} izlenebilirlik profili · {n_part} yapısal alt
+küme · {n_plan} yol haritasında. Bir denetimde birden çok profil birlikte
+seçilebilir.</p>
+<div class="warn">Kanıtİzi <b>standartlara uygunluk veya sertifikasyon
+garantisi vermez</b>. Bir profil, o standardın sektördeki ortak gereksinim
+kimlik kalıpları ve izlenebilirlik alan beklentileriyle C1–C7 denetimini
+koşar; standardın tamamının uygunluk değerlendirmesi değildir. Profiller
+standart metnini içermez.</div>
+{meaning}
+<div class="card" style="overflow-x:auto">
+<table class="tbl">
+<tr><th>Profil</th><th>Destek</th><th>Standart</th><th>Baskı/yıl</th>
+<th>Yayıncı</th><th>Denetim kapsamı</th><th>Kaynak</th></tr>
+{rows}
+</table>
+</div>
+<p class="muted small">Kaynak bağlantıları resmî yayıncı sayfalarına
+açılır; sürüm bilgileri kataloğa eklenmeden önce doğrulanmıştır.
+&quot;Yapısal alt küme&quot; ve &quot;yol haritasında&quot; kayıtları
+henüz denetlenebilir profil taşımaz — tahmini destek değil, dürüst
+durum bildirimidir.</p>""", user=user)
 
 
 def projects_page(user: dict, projects: list[dict],

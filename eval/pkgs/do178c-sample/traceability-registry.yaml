@@ -1,0 +1,23 @@
+version: "1.0.0"
+status: sample registry; all requirements closed with verification.
+requirements:
+  - id: SYS-701
+    design: [DES-704]
+    tests: [TEST-704]
+    evidence: [EVID-704]
+    verification: [VER-704]
+  - id: REQ-701
+    design: [DES-701]
+    tests: [TEST-701]
+    evidence: [EVID-701]
+    verification: [VER-701]
+  - id: FR-701
+    design: [DES-702]
+    tests: [TEST-702]
+    evidence: [EVID-702]
+    verification: [VER-702]
+  - id: DER-701
+    design: [DES-703]
+    tests: [TEST-703]
+    evidence: [EVID-703]
+    verification: [VER-703]

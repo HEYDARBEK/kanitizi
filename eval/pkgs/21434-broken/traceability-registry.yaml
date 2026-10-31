@@ -1,0 +1,15 @@
+version: "1.0.0"
+status: sample registry; all cybersecurity requirements closed.
+requirements:
+  - id: TARA-002
+    design: [DES-202]
+    tests: [TEST-204]
+    evidence: [EVID-204]
+  - id: CS-001
+    design: [DES-203]
+    tests: [TEST-201]
+    evidence: [EVID-201]
+  - id: CS-002
+    design: [DES-204]
+    tests: [TEST-202]
+    evidence: [EVID-202]

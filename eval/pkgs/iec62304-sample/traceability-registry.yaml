@@ -1,0 +1,19 @@
+version: "1.0.0"
+status: sample registry; all software requirements closed.
+requirements:
+  - id: REQ-601
+    design: [DES-601]
+    tests: [TEST-601]
+    evidence: [EVID-601]
+  - id: FR-601
+    design: [DES-602]
+    tests: [TEST-602]
+    evidence: [EVID-602]
+  - id: SYS-601
+    design: [DES-603]
+    tests: [TEST-603]
+    evidence: [EVID-603]
+  - id: RISK-601
+    design: [DES-604]
+    tests: [TEST-604]
+    evidence: [EVID-604]

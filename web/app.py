@@ -293,6 +293,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._redirect("/login")
 
         parts = [p for p in path.split("/") if p]
+        if parts == ["standards"]:
+            # Standart kataloğu — tüm roller için bilgi sayfası (S7):
+            # destek seviyeleri, kapsam ve dürüstlük sınırları şeffaf.
+            from kanitizi.presets import LEVEL_LABELS, catalog
+            return self._send_html(templates.standards_page(
+                user, catalog(), LEVEL_LABELS))
         if parts == ["projects"]:
             return self._send_html(templates.projects_page(
                 user, self.db.org_projects(user["org_id"]),

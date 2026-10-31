@@ -30,19 +30,72 @@ def _group(findings: list[Finding]) -> dict[str, list[Finding]]:
 
 def write_reports(out_dir: Path, manifest: RunManifest,
                   findings: list[Finding], summary_text: str,
-                  agent_mode: str) -> tuple[Path, Path]:
+                  agent_mode: str,
+                  profile_context: dict | None = None) -> tuple[Path, Path]:
+    """Raporları yazar.
+
+    profile_context (opsiyonel, v4.3.2): bulgu→profil atfı ve profil
+    kapsamı zenginleştirmesi. None verilirse çıktı önceki sürümlerle
+    birebir aynıdır (geriye dönük uyum). Yapı:
+      {"profiles": [{name, standards_line, prefixes, required_fields}],
+       "finding_profiles": {finding_id: [profil adları] | []}}
+    ([] = profil-bağımsız motor kuralı.)
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
-    md = _markdown(manifest, findings, summary_text, agent_mode)
+    md = _markdown(manifest, findings, summary_text, agent_mode,
+                   profile_context)
     p_md = out_dir / "report.md"
     p_md.write_text(md, encoding="utf-8")
     p_html = out_dir / "report.html"
-    p_html.write_text(_html(manifest, findings, summary_text, agent_mode),
+    p_html.write_text(_html(manifest, findings, summary_text, agent_mode,
+                            profile_context),
                       encoding="utf-8")
     return p_md, p_html
 
 
+def _profile_rows(profile_context: dict | None) -> list[dict]:
+    return (profile_context or {}).get("profiles") or []
+
+
+def _finding_owners(profile_context: dict | None, finding_id) \
+        -> list[str] | None:
+    if not profile_context:
+        return None
+    return profile_context.get("finding_profiles", {}).get(finding_id,
+                                                           "skip")
+
+
+def _md_scope_section(profile_context: dict | None) -> list[str]:
+    """'Denetim kapsamı ve sınırlar' bölümü (yalnız profil bağlamı varsa)."""
+    rows = _profile_rows(profile_context)
+    if not rows:
+        return []
+    lines = [
+        "## Denetim kapsamı ve sınırlar",
+        "",
+        "| Profil | Standart künyesi | Kimlik kalıpları | Zorunlu iz alanları |",
+        "|---|---|---|---|",
+    ]
+    for p in rows:
+        lines.append(
+            f"| `{p['name']}` | {p.get('standards_line') or '—'} | "
+            f"{', '.join(p['prefixes'])} | "
+            f"{', '.join(p['required_fields'])} |")
+    lines += [
+        "",
+        "> Bu koşum **yapısal izlenebilirlik denetimidir**; seçilen "
+        "standartların tamamına uygunluk değerlendirmesi değildir. "
+        "Profiller standart metnini içermez; sektörün ortak gereksinim "
+        "kimlik kalıpları ve iz alan beklentileriyle çalışır. Bulgular "
+        "deterministik kurallarla (**Verified**) üretilmiştir.",
+        "",
+    ]
+    return lines
+
+
 def _markdown(m: RunManifest, findings: list[Finding],
-              summary: str, agent_mode: str) -> str:
+              summary: str, agent_mode: str,
+              profile_context: dict | None = None) -> str:
     target_display = getattr(m, "target_label", None) or m.target_path
     lines = [
         f"# Kanıtİzi Denetim Raporu — {m.run_id}",
@@ -50,6 +103,8 @@ def _markdown(m: RunManifest, findings: list[Finding],
     ]
     if getattr(m, "brand", ""):
         lines += [f"> Hazırlayan: **{m.brand}** (white-label)", ""]
+    prof_rows = _profile_rows(profile_context)
+    prof_names = " + ".join(p["name"] for p in prof_rows) if prof_rows else ""
     lines += [
         "| Alan | Değer |",
         "|---|---|",
@@ -61,6 +116,10 @@ def _markdown(m: RunManifest, findings: list[Finding],
         f"| Kapı kararı | **{m.verdict}** |",
         f"| Toplam bulgu | {m.findings_total} "
         f"({', '.join(f'{k}: {v}' for k, v in sorted(m.findings_by_priority.items()))}) |",
+    ]
+    if prof_names:
+        lines.append(f"| Profil(ler) | `{prof_names}` |")
+    lines += [
         "",
         "## Yönetici özeti",
         "",
@@ -88,12 +147,20 @@ def _markdown(m: RunManifest, findings: list[Finding],
         lines.append("")
         for f in grouped[p]:
             loc = f"`{f.file}:{f.line}` " if f.file else ""
-            lines.append(f"- **[{f.check_id} · {f.severity} · Verified] {loc}{f.message}**")
+            owners = _finding_owners(profile_context,
+                                     getattr(f, "finding_id", None))
+            prof_tag = ""
+            if owners == []:
+                prof_tag = " · _profil-bağımsız kontrol_"
+            elif owners:
+                prof_tag = f" · _profil: {', '.join(owners)}_"
+            lines.append(f"- **[{f.check_id} · {f.severity} · Verified] {loc}{f.message}**{prof_tag}")
             if f.evidence:
                 lines.append(f"  - Kanıt: {f.evidence}")
             if f.remedy:
                 lines.append(f"  - Öneri: {f.remedy}")
         lines.append("")
+    lines += _md_scope_section(profile_context)
     draft = getattr(m, "registry_draft", None)
     if draft:
         by_prefix = ", ".join(f"{p}: {n}" for p, n in
@@ -180,7 +247,8 @@ footer{margin-top:32px;color:var(--muted-foreground,#888);font-size:.8rem;}
 
 
 def _html(m: RunManifest, findings: list[Finding],
-          summary: str, agent_mode: str) -> str:
+          summary: str, agent_mode: str,
+          profile_context: dict | None = None) -> str:
     e = html.escape
     target_display = getattr(m, "target_label", None) or m.target_path
     rows_meta = "".join(
@@ -193,6 +261,30 @@ def _html(m: RunManifest, findings: list[Finding],
              "✅ hedef değişmedi" if m.target_readonly_verified else "❌ DOĞRULANAMADI"),
             ("Toplam bulgu", m.findings_total),
         ])
+    prof_rows = _profile_rows(profile_context)
+    if prof_rows:
+        prof_names = " + ".join(p["name"] for p in prof_rows)
+        rows_meta += (f"<tr><td>Profil(ler)</td><td><code>"
+                      f"{e(prof_names)}</code></td></tr>")
+    scope_html = ""
+    if prof_rows:
+        scope_rows = "".join(
+            f"<tr><td><code>{e(p['name'])}</code></td>"
+            f"<td>{e(p.get('standards_line') or '—')}</td>"
+            f"<td>{e(', '.join(p['prefixes']))}</td>"
+            f"<td>{e(', '.join(p['required_fields']))}</td></tr>"
+            for p in prof_rows)
+        scope_html = (
+            "<h2>Denetim kapsamı ve sınırlar</h2>"
+            "<table><tr><th>Profil</th><th>Standart künyesi</th>"
+            "<th>Kimlik kalıpları</th><th>Zorunlu iz alanları</th></tr>"
+            f"{scope_rows}</table>"
+            "<blockquote>Bu koşum <b>yapısal izlenebilirlik denetimidir</b>; "
+            "seçilen standartların tamamına uygunluk değerlendirmesi "
+            "değildir. Profiller standart metnini içermez; sektörün ortak "
+            "gereksinim kimlik kalıpları ve iz alan beklentileriyle "
+            "çalışır. Bulgular deterministik kurallarla "
+            "(<b>Verified</b>) üretilmiştir.</blockquote>")
     check_rows = "".join(
         f"<tr><td><b>{e(c['check_id'])}</b></td><td>{e(c['check_name'])}</td>"
         f"<td class=\"{_STATUS_CLASS.get(c['status'], 'ok')}\">"
@@ -211,9 +303,18 @@ def _html(m: RunManifest, findings: list[Finding],
             loc = f"<code>{e(f.file)}:{f.line}</code> " if f.file else ""
             ev = f"<div class='ev'>Kanıt: {e(f.evidence)}</div>" if f.evidence else ""
             rem = f"<div class='ev'>Öneri: {e(f.remedy)}</div>" if f.remedy else ""
+            owners = _finding_owners(profile_context,
+                                     getattr(f, "finding_id", None))
+            prof_html = ""
+            if owners == []:
+                prof_html = ("<div class='ev prof'>İlişkili profil: "
+                             "yok — profil-bağımsız motor kuralı</div>")
+            elif owners:
+                prof_html = (f"<div class='ev prof'>İlişkili profil: "
+                             f"<b>{e(', '.join(owners))}</b></div>")
             fblocks.append(
                 f"<div class='finding'><b>[{e(f.check_id)} · {e(f.severity)} · Verified]</b> "
-                f"{loc}{e(f.message)}{ev}{rem}</div>")
+                f"{loc}{e(f.message)}{ev}{rem}{prof_html}</div>")
     lims = "".join(f"<li>{e(x)}</li>" for x in m.known_limitations)
     return f"""<!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
@@ -232,6 +333,7 @@ def _html(m: RunManifest, findings: list[Finding],
 <table><tr><th>Check</th><th>Ad</th><th>Durum</th><th>Bulgu</th><th>Süre</th></tr>
 {check_rows}</table>
 <p style="font-size:.85rem;color:var(--muted-foreground,#666)">{e(_STATUS_LEGEND.replace('_', ''))}</p>
+{scope_html}
 {''.join(fblocks)}
 {_draft_html(m, e)}
 {_comp_html(m, e)}

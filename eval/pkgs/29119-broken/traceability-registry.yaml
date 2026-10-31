@@ -1,0 +1,9 @@
+version: "1.0.0"
+status: sample registry; all test-basis requirements covered.
+requirements:
+  - id: REQ-402
+    tests: [TC-403]
+    evidence: [EVID-402]
+  - id: REQ-403
+    tests: [TC-404]
+    evidence: [EVID-403]

@@ -1,0 +1,19 @@
+version: "1.0.0"
+status: sample registry; all safety requirements closed.
+requirements:
+  - id: HAZ-302
+    design: [DES-302]
+    tests: [TEST-302]
+    evidence: [EVID-302]
+  - id: SR-301
+    design: [DES-303]
+    tests: [TEST-303]
+    evidence: [EVID-303]
+  - id: SR-302
+    design: [DES-304]
+    tests: [TEST-304]
+    evidence: [EVID-304]
+  - id: FSR-301
+    design: [DES-305]
+    tests: [TEST-305]
+    evidence: [EVID-305]

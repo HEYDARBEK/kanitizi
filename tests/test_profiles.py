@@ -145,7 +145,49 @@ class MultiProfileTests(unittest.TestCase):
 
 
 class CatalogTests(unittest.TestCase):
-    """STANDARDS_CATALOG tutarlılığı."""
+    """STANDARDS_CATALOG tutarlılığı ve kalite kuralları."""
+
+    def test_catalog_counts_exact(self):
+        """Raporlanan sayılar gerçekle birebir: 32 = 9 + 20 + 3.
+        (Bir zamanlar CHANGELOG '30 = 9+18+3' diyordu — bu test o
+        ayrışmayı yakalar.)"""
+        self.assertEqual(len(catalog()), 32)
+        self.assertEqual(len(catalog(FULL)), 9)
+        self.assertEqual(len(catalog(PARTIAL)), 20)
+        self.assertEqual(len(catalog(PLANNED)), 3)
+
+    def test_level_labels_are_explanatory(self):
+        """'Tam destek' yanılsaması yok: her etiket kapsam sınırını söyler."""
+        from kanitizi.presets import LEVEL_LABELS
+        for lvl in (FULL, PARTIAL, PLANNED):
+            self.assertIn(lvl, LEVEL_LABELS)
+            meaning = LEVEL_LABELS[lvl]["meaning"]
+            self.assertTrue(meaning)
+        self.assertIn("uygunluk değerlendirmesi DEĞİLDİR",
+                      LEVEL_LABELS[FULL]["meaning"])
+
+    def test_full_entries_carry_source_and_coverage(self):
+        """Katalog-YAML ayrışması imkânsız: full kayıtların kaynağı ve
+        kapsamı YAML'dan dinamik gelir."""
+        for s in catalog(FULL):
+            if s["code"] == "generic":
+                continue
+            with self.subTest(s["code"]):
+                self.assertTrue(s.get("source", "").startswith("http"),
+                                "resmî yayıncı kaynağı yok")
+                self.assertTrue(s.get("verified"))
+                cov = s.get("coverage", {})
+                self.assertIn("denetler", cov)
+                self.assertIn("denetlemez", cov)
+                self.assertIn("sertifikasyon", cov["denetlemez"])
+
+    def test_catalog_source_matches_yaml(self):
+        from kanitizi.presets import load_preset
+        for s in catalog(FULL):
+            p = load_preset(s["code"])
+            if p.standards:
+                self.assertEqual(s["source"], p.standards[0]["source"],
+                                 f"{s['code']}: katalog/YAML kaynağı ayrıştı")
 
     def test_catalog_levels(self):
         full = catalog(FULL)
@@ -179,35 +221,58 @@ class CatalogTests(unittest.TestCase):
 
 
 class SamplePackageRunTests(unittest.TestCase):
-    """Her yeni profil kendi örnek paketiyle gerçek koşum."""
+    """Her profil için bağımsız örnek paket + negatif test.
+
+    Yanlış pozitif ölçümü (FP): temiz örnek paket 0 bulgu üretmeli.
+    Yanlış negatif ölçümü (FN): kasıtlı silinen registry girdisi
+    P0/HOLD olarak bulunmalı.
+    """
 
     PAIRS = [
-        ("iso29148", "29148-sample"),
-        ("iso14971", "14971-sample"),
-        ("iso21434", "21434-sample"),
-        ("iec61508", "61508-sample"),
-        ("iso29119", "29119-sample"),
+        ("iso26262", "iso26262-sample", "iso26262-broken", "SR-001"),
+        ("iec62304", "iec62304-sample", "iec62304-broken", "REQ-601"),
+        ("do178c", "do178c-sample", "do178c-broken", "SYS-701"),
+        ("iso29148", "29148-sample", "29148-broken", "UR-001"),
+        ("iso14971", "14971-sample", "14971-broken", "HAZ-001"),
+        ("iso21434", "21434-sample", "21434-broken", "TARA-001"),
+        ("iec61508", "61508-sample", "61508-broken", "HAZ-301"),
+        ("iso29119", "29119-sample", "29119-broken", "REQ-401"),
     ]
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="kanitizi-prof-")
 
-    def test_samples_ok(self):
-        for preset, pkg in self.PAIRS:
-            with self.subTest(f"{preset}/{pkg}"):
-                res = cli.run_audit(str(PKGS / pkg), self.tmp,
+    def test_no_false_positives_on_clean_samples(self):
+        """FP ölçümü: 8 temiz paket × kendi profili → OK, 0 bulgu."""
+        for preset, sample, _, _ in self.PAIRS:
+            with self.subTest(f"{preset}/{sample}"):
+                res = cli.run_audit(str(PKGS / sample), self.tmp,
                                     no_llm=True, preset_name=preset)
                 self.assertEqual(res["verdict"], "OK",
-                                 f"{pkg} temiz olmalı: {res['findings']}")
+                                 f"{sample} temiz olmalı: "
+                                 f"{[(f.check_id, f.message) for f in res['findings']]}")
                 self.assertEqual(len(res["findings"]), 0)
 
-    def test_broken_sample_holds(self):
+    def test_detects_seeded_defect_no_false_negatives(self):
+        """FN ölçümü: 8 bozuk paket × kendi profili → HOLD, P0, eksik id."""
+        for preset, _, broken, missing in self.PAIRS:
+            with self.subTest(f"{preset}/{broken}"):
+                res = cli.run_audit(str(PKGS / broken), self.tmp,
+                                    no_llm=True, preset_name=preset)
+                self.assertEqual(res["verdict"], "HOLD")
+                p0 = [f for f in res["findings"] if f.priority == "P0"]
+                self.assertTrue(any(missing in f.message for f in p0),
+                                f"{missing} P0 olarak bulunamadı")
+
+    def test_wrong_profile_finds_gap(self):
+        """Çapraz doğrulama: yanlış profil kendi paketinde sessiz geçer,
+        doğrusu bulgu üretir (davranış ayrımı görünür)."""
+        res = cli.run_audit(str(PKGS / "29148-broken"), self.tmp,
+                            no_llm=True, preset_name="iec61508")
+        self.assertEqual(res["verdict"], "OK")   # REQ bu profilde izlenmez
         res = cli.run_audit(str(PKGS / "29148-broken"), self.tmp,
                             no_llm=True, preset_name="iso29148")
         self.assertEqual(res["verdict"], "HOLD")
-        p0 = [f for f in res["findings"] if f.priority == "P0"]
-        self.assertTrue(any("REQ-003" in f.message for f in p0),
-                        "eksik REQ-003 P0 üretmeli")
 
     def test_profile_link_fields_differ(self):
         """Motor davranışı (C5 kaynak yorumu): zorunlu bağlantı alanı
@@ -255,6 +320,66 @@ class CliListStandardsTests(unittest.TestCase):
             capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 2)
         self.assertIn("--target", r.stderr)
+
+
+class AttributionTests(unittest.TestCase):
+    """Bulgu → profil atfı (çoklu seçimde hangi profilin kuralı)."""
+
+    def test_closure_finding_attributed_to_prefix_owner(self):
+        from kanitizi.presets import attribute_message
+        profiles = [load_preset(p) for p in ("iso29148", "iec61508")]
+        owners = attribute_message(
+            "C5", "İzlenebilirlik kapanışı eksik — 1 REQ maddesi "
+            "registry'de girdisiz: REQ-003", profiles)
+        self.assertEqual(owners, ["iso29148"])   # REQ yalnız 29148'de
+
+    def test_field_finding_attributed_to_field_owner(self):
+        from kanitizi.presets import attribute_message
+        profiles = [load_preset(p) for p in ("iso29119", "iec61508")]
+        owners = attribute_message(
+            "C5", "Registry girdisi eksik bağlantı: REQ-401.tests boş",
+            profiles)
+        self.assertEqual(owners, ["iso29119", "iec61508"])  # ikisi de tests ister
+
+    def test_profile_independent_finding_returns_empty(self):
+        from kanitizi.presets import attribute_message
+        profiles = [load_preset("iso29148")]
+        owners = attribute_message("C1", "YAML parse hatası: x.yaml",
+                                   profiles)
+        self.assertEqual(owners, [])   # motor kuralı — profil bağımsız
+
+    def test_orphan_finding_attributed(self):
+        from kanitizi.presets import attribute_message
+        profiles = [load_preset(p) for p in ("iso14971", "iso21434")]
+        owners = attribute_message(
+            "C5", "Registry'de gereksinim dokümanlarında tanımsız id: "
+            "RISK-009", profiles)
+        self.assertEqual(owners, ["iso14971"])   # RISK yalnız 14971'de
+
+    def test_report_carries_attribution_and_scope(self):
+        """Gerçek koşum: raporda bulgu atfı + kapsam bölümü görünür."""
+        tmp = tempfile.mkdtemp(prefix="kanitizi-attr-")
+        res = cli.run_audit(str(PKGS / "29148-broken"), tmp, no_llm=True,
+                            preset_name="iso29148,iec61508")
+        self.assertEqual(res["verdict"], "HOLD")
+        report = (Path(res["out_dir"]) / "report.md").read_text(
+            encoding="utf-8")
+        self.assertIn("profil: iso29148", report)
+        self.assertIn("Denetim kapsamı ve sınırlar", report)
+        self.assertIn("uygunluk değerlendirmesi değildir", report)
+        html = (Path(res["out_dir"]) / "report.html").read_text(
+            encoding="utf-8")
+        self.assertIn("İlişkili profil", html)
+
+    def test_report_without_context_unchanged(self):
+        """Geriye uyum: write_reports profile_context=None → eski çıktı."""
+        from kanitizi.render import write_reports
+        tmp = tempfile.mkdtemp(prefix="kanitizi-legacy-")
+        res = cli.run_audit(str(PKGS / "29148-sample"), tmp, no_llm=True,
+                            preset_name="generic")
+        md = (Path(res["out_dir"]) / "report.md").read_text(encoding="utf-8")
+        self.assertNotIn("Denetim kapsamı ve sınırlar", md)
+        self.assertNotIn("İlişkili profil", md)
 
 
 class _WebBase(unittest.TestCase):
@@ -376,6 +501,29 @@ class MultiProfileWebE2E(_WebBase):
         for p in ("iso29148", "iso14971", "iso21434", "iec61508",
                   "iso29119"):
             self.assertIn(p, html)
+
+    def test_standards_catalog_page(self):
+        """S7: /standards sayfası — seviyeler, kapsam, dürüstlük bandı."""
+        op = self._opener()
+        self._post(op, "/register", urllib.parse.urlencode(
+            {"org": "profil-org3", "email": "p3@t.test",
+             "password": "parola-123"}).encode())
+        page = op.open(self._url("/standards"), timeout=30).read()
+        html = page.decode("utf-8")
+        # dürüstlük bandı
+        self.assertIn("sertifikasyon", html)
+        self.assertIn("uygunluk değerlendirmesi değildir", html)
+        # seviye etiketleri
+        for label in ("İzlenebilirlik profili", "Yapısal alt küme",
+                      "Yol haritasında"):
+            self.assertIn(label, html)
+        # 32 profil satırı + kapsam sütunu + doğrulanmış kaynaklar
+        self.assertEqual(html.count("<tr>"), 32 + 1)  # + başlık satırı
+        self.assertIn("Denetim kapsamı", html)
+        self.assertIn("webstore.iec.ch", html)   # 62304 kaynağı
+        self.assertIn("iso.org/standard/72089.html", html)  # 29148
+        # nav linki her sayfada
+        self.assertIn('href="/standards"', html)
 
 
 if __name__ == "__main__":

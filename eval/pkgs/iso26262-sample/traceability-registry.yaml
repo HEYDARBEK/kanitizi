@@ -1,0 +1,15 @@
+version: "1.0.0"
+status: sample registry; safety requirements closed.
+requirements:
+  - id: SR-001
+    design: [DES-501]
+    tests: [TEST-501]
+    evidence: [EVID-501]
+  - id: SAF-001
+    design: [DES-502]
+    tests: [TEST-502]
+    evidence: [EVID-502]
+  - id: REQ-001
+    design: [DES-503]
+    tests: [TEST-503]
+    evidence: [EVID-503]

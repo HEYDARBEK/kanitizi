@@ -34,10 +34,41 @@ from ._deps import MISSING_YAML_MSG, yaml
 
 PRESETS_DIR = Path(__file__).parent / "presets"
 
-# Destek düzeyleri
-FULL = "full"          # uygulanmış profil (YAML var) — yapısal izlenebilirlik
-PARTIAL = "partial"    # ikinci dalga adayı: doküman yapısı kısmen denetlenebilir
-PLANNED = "planned"    # katalogda; motor desteği için ek yetenek gerekir
+# Destek düzeyleri — KODLAR geriye dönük uyumludur (FULL/PARTIAL/
+# PLANNED), görünen ETİKETLER kapsamı yanıltmamak için açıklayıcıdır.
+FULL = "full"          # izlenebilirlik profili uygulanmış (YAML var)
+PARTIAL = "partial"    # yapısal alt küme: 2. dalga adayı
+PLANNED = "planned"    # yol haritasında; motor yeteneği gerekli
+
+# Seviye kodu → kullanıcıya görünen açıklayıcı etiket ve kapsam tanımı.
+# Önemli: "full" bir standardın TAMAMININ uygunluk değerlendirmesi
+# anlamına GELMEZ; yalnızca o standardın sektördeki ortak izlenebilirlik
+# pratiğine uyarlanmış bir denetim profilinin uygulanmış olduğunu söyler.
+LEVEL_LABELS: dict[str, dict] = {
+    FULL: {
+        "label": "İzlenebilirlik profili",
+        "short": "profil",
+        "meaning": "Profil uygulanmıştır: bu standardın sektördeki ortak "
+                   "gereksinim kimlik kalıpları ve izlenebilirlik alan "
+                   "beklentileriyle C1–C7 denetimi koşar. Standardın "
+                   "tamamının uygunluk değerlendirmesi DEĞİLDİR; "
+                   "sertifikasyon veya sözde-uygunluk beyanı üretmez.",
+    },
+    PARTIAL: {
+        "label": "Yapısal alt küme (2. dalga adayı)",
+        "short": "alt küme",
+        "meaning": "Doküman yapısının bir bölümü Kanıtİzi denetimine "
+                   "oturur; profil henüz uygulanmamıştır. Süreç onayı "
+                   "gerektiren bölümler hiçbir zaman kapsam dışında "
+                   "tutulmaz iddiasıyla sunulmaz.",
+    },
+    PLANNED: {
+        "label": "Yol haritasında",
+        "short": "planlı",
+        "meaning": "Katalogda kayıtlı; profil için gerekli kimlik kalıbı "
+                   "araştırması/motor yeteneği henüz yapılmadı.",
+    },
+}
 
 
 @dataclass
@@ -348,7 +379,88 @@ STANDARDS_CATALOG: list[dict] = [
 
 
 def catalog(support: str | None = None) -> list[dict]:
-    """Standart katalog (isteğe bağlı destek düzeyi süzgeci)."""
-    if support:
-        return [s for s in STANDARDS_CATALOG if s.get("support") == support]
-    return STANDARDS_CATALOG
+    """Standart katalog (isteğe bağlı destek düzeyi süzgeci).
+
+    'full' kayıtlar, YAML profillerinden dinamik olarak zenginleştirilir:
+    source (resmî yayıncı sayfası), note (güncellik durumu), verified
+    (meta doğrulama tarihi) ve coverage (prof ilin gerçekten denetlediği
+    önek kalıpları / zorunlu iz alanları). Katalog ile YAML'lar asla
+    ayrışamaz.
+    """
+    out = []
+    avail = {name: None for name in available()}
+    for s in STANDARDS_CATALOG:
+        row = dict(s)
+        code = row.get("code")
+        if support and row.get("support") != support:
+            continue
+        if row.get("support") == FULL and code in avail:
+            p = _load_one(code)
+            if p.standards:
+                st = p.standards[0]
+                row.setdefault("edition", f"{st.get('edition', '?')} "
+                                           f"({st.get('year', '?')})")
+                row["source"] = st.get("source")
+                if st.get("note"):
+                    row["note"] = st["note"]
+                row["verified"] = str(st.get("verified", "2026-10-31"))
+                row["publisher"] = st.get("publisher", row.get("publisher"))
+            row["coverage"] = {
+                "denetler": (
+                    "gereksinim kimlik kalıpları: "
+                    + ", ".join(p.requirement_prefixes)
+                    + " · zorunlu iz alanları: "
+                    + ", ".join(p.required_link_fields)),
+                "denetlemez": (
+                    "standardın tamamı, süreç onayı, sözde-uygunluk "
+                    "veya sertifikasyon değerlendirmesi"),
+            }
+        out.append(row)
+    return out
+
+
+# ------------------------------------------------------------------ atıf
+import re as _re
+
+_ID_RX = _re.compile(r"\b([A-Z][A-Z0-9]{1,7})-\d+\b")
+_FIELD_RX = _re.compile(r"\.([a-z_]+)\s*(boş|eksik)", _re.IGNORECASE)
+# Profil-bağımsız kontroller: kuralı profiller değil motorun kendisi
+# tanımlar (YAML'daki check_mapping yalnızca yorumdur).
+_PROFILE_INDEPENDENT = {"C1", "C2", "C3", "C4", "C7"}
+
+
+def attribute_message(check_id: str, message: str,
+                      profiles: list[Preset]) -> list[str] | None:
+    """Bir bulgunun hangi seçili profillerin kuralından kaynaklandığını
+    bulur (bulgu → profil atfı).
+
+    Döndürür: profil adı listesi; boş liste = profil-bağımsız bulgu
+    (motor kuralı); None = atıf hesaplanamadı (bilinmeyen biçim).
+
+    Kurallar (C5/C6 profil duyarlıdır; C1-C4/C7 profil-bağımsızdır):
+    - kapanış/orphan bulgusu: mesajdaki <ÖNEK>-nn id'lerinin önekini
+      requirement_prefixes'te barındıran profiller sorumludur;
+    - 'eksik bağlantı: <id>.<alan> boş' bulgusu: o alanı zorunlu
+      kılan (required_link_fields) profiller sorumludur.
+    """
+    if not profiles:
+        return None
+    if check_id.upper() in _PROFILE_INDEPENDENT:
+        return []
+    # daha spesifik desen önce: '<id>.<alan> boş' bulgusunda alanı
+    # zorunlu kılan TÜM profiller sorumludur (id sahibi + alan zorunlu
+    # kılan); id kalıbı yalnız kapanış/orphan bulgularında kullanılır.
+    m = _FIELD_RX.search(message or "")
+    if m:
+        field = m.group(1).lower()
+        owners = [p.name for p in profiles
+                  if field in p.required_link_fields]
+        return owners or None
+    ids = _ID_RX.findall(message or "")
+    if ids:
+        owners = [p.name for p in profiles
+                  if any(i in p.requirement_prefixes for i in ids)]
+        return owners or None
+    if check_id.upper() in ("C5", "C6"):
+        return None
+    return []

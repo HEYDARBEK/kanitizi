@@ -22,10 +22,26 @@ from .checks import ALL_CHECKS, run_checks
 from .discovery import TargetContext
 from .hashutil import digest_target
 from .models import RunManifest
+from .presets import FULL, PARTIAL, PLANNED
 from .presets import available as available_presets
+from .presets import attribute_message, load_profiles, load_preset
 from .presets import catalog as standards_catalog
-from .presets import load_profiles
 from .render import write_index, write_reports
+
+
+def _member_presets(preset_name: str) -> list:
+    """Bir preset ifadesinin bileşen profillerini döndürür.
+
+    'a,b' / 'a+b' → [preset a, preset b]; tek isim → [preset]; boş ya da
+    'generic' → [generic preset]. Atıf ve kapsam raporlaması bunu kullanır.
+    """
+    import re as _re
+    spec = (preset_name or "generic").strip()
+    if "," in spec or "+" in spec:
+        parts = [p.strip() for p in _re.split(r"[,+]", spec) if p.strip()]
+        return [load_profiles(p) for p in parts] if parts \
+            else [load_preset(None)]
+    return [load_profiles(spec)]
 
 KNOWN_LIMITATIONS = [
     "v1 yalnızca yapısal/deterministik kuralları denetler; doküman içeriğinin "
@@ -188,8 +204,37 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
         brand=brand,
     )
     manifest.write(out_dir / "run_manifest.json")
+
+    # ---- bulgu → profil atfı (S4): her bulgunun hangi seçili profil(ler)
+    # kuralından kaynaklandığı rapora yazılır. Motor (C1–C7) değişmez;
+    # atıf, bulgu mesajları ile profil kuralları eşleştirilerek hesaplanır.
+    member_presets = _member_presets(preset_name)
+    finding_profiles: dict[str, list[str]] = {}
+    for f in findings:
+        fid = getattr(f, "finding_id", None)
+        if not fid:
+            continue
+        owners = attribute_message(f.check_id, f.message, member_presets)
+        if owners is None:
+            continue          # atıf hesaplanamadı — raporda gösterilmez
+        finding_profiles[fid] = owners
+    # 'generic' tek başına: standart bağlamı yok — rapor önceki
+    # sürümlerle birebir aynı kalır (geriye dönük uyum).
+    if len(member_presets) == 1 and member_presets[0].name == "generic":
+        profile_context = None
+    else:
+        profile_context = {
+            "profiles": [
+                {"name": p.name,
+                 "standards_line": p.standards_line(),
+                 "prefixes": p.requirement_prefixes,
+                 "required_fields": p.required_link_fields}
+                for p in member_presets],
+            "finding_profiles": finding_profiles,
+        }
     p_md, p_html = write_reports(out_dir, manifest, findings,
-                                 summary_text, agent_mode)
+                                 summary_text, agent_mode,
+                                 profile_context=profile_context)
     write_index(out_root)
 
     if not quiet:
@@ -259,10 +304,21 @@ def main(argv=None) -> int:
                     help="Sürümü yaz ve çık")
     args = ap.parse_args(argv)
     if args.list_standards:
-        print(f"{'profil':<14}{'destek':<9}{'standart':<58}baskı/yıl")
+        from kanitizi.presets import LEVEL_LABELS
+        print("Kanıtİzi standart kataloğu — destek düzeyleri:\n")
+        for lvl in (FULL, PARTIAL, PLANNED):
+            print(f"  {LEVEL_LABELS[lvl]['label']} [{lvl}]: "
+                  f"{LEVEL_LABELS[lvl]['meaning']}\n")
+        print(f"{'profil':<13}{'destek':<26}{'standart':<50}"
+              f"{'baskı/yıl':<28}kaynak")
         for s in standards_catalog():
-            print(f"{s['code']:<14}{s['support']:<9}{s['title'][:58]:<58}"
-                  f"{s.get('edition', '—')} {s.get('publisher', '')}")
+            label = LEVEL_LABELS[s["support"]]["label"]
+            print(f"{s['code']:<13}{label:<26}{s['title'][:50]:<50}"
+                  f"{s.get('edition', '—')[:28]:<28}"
+                  f"{s.get('source', '—')}")
+        print("\nNot: 'İzlenebilirlik profili' bir standardın tamamına "
+              "uygunluk değerlendirmesi DEĞİLDİR; standartlara uygunluk "
+              "veya sertifikasyon garantisi verilmez.")
         return 0
     if not args.target:
         ap.error("--target gereklidir (--list-standards hariç)")

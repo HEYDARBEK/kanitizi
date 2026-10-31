@@ -1,6 +1,48 @@
 # Kanıtİzi Değişim Günlüğü
 
-## 4.3.0 (2026-10-31)
+## 4.3.2 (2026-10-31)
+
+**Kalite dalgası — katalog dürüstlüğü, bulgu atfı, tam FP/FN matrisi.**
+Motor C1–C7 ve geriye dönük uyum DEĞİŞMEDİ (generic koşumların rapor
+çıktısı birebir aynıdır; testle kilitli):
+
+- **Katalog sayıları düzeltildi:** gerçek sayılar 32 standart =
+  9 profil + 20 yapısal alt küme + 3 yol haritasında (önceki
+  CHANGELOG/site "30 = 9+18+3" diyordu — yanlıştı; kesin sayıları
+  assert eden test eklendi).
+- **"Tam destek" ifadesi netleştirildi:** kodlar korunurken
+  (full/partial/planned, API uyumu) görünen etiketler açıklayıcı
+  yapıldı: "İzlenebilirlik profili" / "Yapısal alt küme" /
+  "Yol haritasında". LEVEL_LABELS her seviyenin anlamını ve sınırını
+  taşır ("standardın tamamının uygunluk değerlendirmesi DEĞİLDİR").
+- **Katalog-YAML ayrışması imkânsızlaştırıldı:** catalog() 'full'
+  kayıtların source/note/verified/coverage alanlarını YAML'dan
+  dinamik türetir; katalogda artık her profil için resmî yayıncı
+  kaynağı, doğrulama tarihi ve "denetler/denetlemez" kapsamı var.
+- **Bulgu → profil atfı:** her rapor artık her bulgunun hangi
+  seçili profil(ler)in kuralından geldiğini gösterir ("İlişkili
+  profil: …" / "profil-bağımsız motor kuralı") + "Denetim kapsamı
+  ve sınırlar" bölümü (profil başına künye, kimlik kalıpları,
+  zorunlu iz alanları, uygunluk-değildir ibaresi). Motor değil,
+  raporlama katmanı genişletildi; write_reports'a opsiyonel
+  profile_context parametresi (None → eski çıktı).
+- **Tam örnek paket matrisi:** 8 profil × (temiz sample + kasıtlı
+  bozuk varyant) = 16 paket (eval/pkgs). Yanlış pozitif ölçümü:
+  8/8 temiz paket 0 bulgu; yanlış negatif ölçümü: 8/8 bozuk pakette
+  eksik girdi P0/HOLD bulunur.
+- **Web /standards sayfası:** tüm roller için standart kataloğu —
+  seviye açıklamaları, denetim kapsamı, kaynaklar, dürüstlük bandı;
+  nav'da "Standartlar" linki.
+- **CLI:** --list-standards artık seviye anlamlarını ve kaynak
+  sütununu basar + sertifikasyon-garanti-yoktur notu.
+- **Site:** sayılar ve "Tam destekli" başlığı düzeltildi.
+- **Bulunan ve düzeltilen paket hataları:** iso26262 örneğinde HAZ
+  öneki profilde gereksinim sayılmadığından orphan P2 üretiyordu
+  (tehlike kayıtları HARA dokümanında kalıyor, registry dışı);
+  do178c örneğinde paylaşılan TEST/EVID/VER id'leri C6 P2 üretiyordu;
+  iso26262 registry status satırı YAML katlaması hatası veriyordu.
+
+## 4.3.1 (2026-10-31)
 
 **Standart kataloğu ve genişletilebilir profil sistemi** — motor C1–C7
 satır satır aynı; tamamı stdlib; geriye dönük tam uyum (eski preset
@@ -18,10 +60,11 @@ adları ve API'lar değişmedi):
   siber güvenlik), IEC 61508 (E/E/PE fonksiyonel güvenlik),
   ISO/IEC/IEEE 29119 (yazılım testi). Eski 3 profile (26262/62304/
   178C) üstveri eklendi.
-- **Standart kataloğu:** 30 standart sürüm/kaynak/gerekçe kayıtlı —
-  9 full, 18 partial (ikinci dalga), 3 planned. `--list-standards`
-  CLI komutu. Sürüm ve kaynak URL'leri resmî yayıncı sayfalarından
-  doğrulandı (ISO/IEC web mağazası, 2026-10-31).
+- **Standart kataloğu:** 32 standart sürüm/kaynak/gerekçe kayıtlı —
+  9 izlenebilirlik profili, 20 yapısal alt küme (2. dalga), 3 yol
+  haritasında. `--list-standards` CLI komutu. Sürüm ve kaynak URL'leri
+  resmî yayıncı sayfalarından doğrulandı (ISO/IEC web mağazası,
+  2026-10-31).
 - **Lisans disiplini:** profiller standart metnini/madde numaralarını
   içermez; yalnızca yaygın kullanım pratiğinden derlenen kimlik kalıpları
   ve izlenebilirlik alan adları. Her YAML'da lisans notu.
