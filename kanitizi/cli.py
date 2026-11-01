@@ -62,6 +62,66 @@ KNOWN_LIMITATIONS = [
 ]
 
 
+def evaluability_reasons(ctx, preset, member_presets, results,
+                         c5_selected, prefix_override=False):
+    """v4.4 — değerlendirilebilirlik gerekçeleri (yanlış OK'nun önlenmesi).
+
+    INCOMPLETE koşulları (HOLD önceliği korunur — P0/P1 bulgu varsa
+    karar HOLD'dur, gerekçeler yalnız kaydedilir):
+      check_error            — bir kontrol teknik hata ile çalışamadı
+      profile_not_applicable — üye profilin gereksinim önekleri pakette
+                               hiçbir gereksinimle eşleşmedi
+      missing_link_column    — profilin zorunlu kıldığı iz kolonu
+                               registry'de hiç yok (kapanış bu alan için
+                               doğrulanamaz)
+
+    Salt okuma yapar ve BULGU ÜRETMEZ: bulgu seti v4.3 ile birebir aynı
+    kalır (GT/eval ve rapor karşılaştırılabilirliği korunur). Yalnız
+    C5 seçili koşumlarda kapsam koşulu değerlendirilir — bilinçli check
+    alt kümesi koşan kullanıcı bilinçli kısmi denetim yapmıştır.
+    """
+    reasons: list[dict] = []
+    for r in results:
+        if r.status == "error":
+            reasons.append({
+                "code": "check_error", "check": r.check_id,
+                "message": (f"{r.check_id} teknik hata ile "
+                            f"çalıştırılamadı: {r.error}")})
+    if not c5_selected:
+        return reasons
+    from .checks.c5_traceability import coverage
+    schemes, _required, _covered, reg, _errors = coverage(ctx, preset)
+    scheme_prefixes = set(schemes)
+    if prefix_override:
+        targets = [(preset.name, preset.requirement_prefixes)]
+    else:
+        targets = [(p.name, p.requirement_prefixes)
+                   for p in member_presets]
+    for name, prefixes in targets:
+        if not (set(prefixes) & scheme_prefixes):
+            reasons.append({
+                "code": "profile_not_applicable", "profile": name,
+                "message": (f"profil {name} gereksinim önekleri "
+                            f"({', '.join(prefixes)}) pakette hiçbir "
+                            f"gereksinimle eşleşmedi — paket bu profil "
+                            f"için değerlendirilemedi (yanlış profil "
+                            f"seçimi olabilir)")})
+    if reg is not None and not reg.error and reg.entries:
+        for fieldname in preset.required_link_fields:
+            if fieldname in reg.fields_present:
+                continue
+            owners = [p.name for p in member_presets
+                      if fieldname in p.required_link_fields] \
+                or [preset.name]
+            reasons.append({
+                "code": "missing_link_column", "field": fieldname,
+                "profiles": owners,
+                "message": (f"zorunlu iz kolonu '{fieldname}' registry'de "
+                            f"yok — bu alan için kapanış doğrulanamadı "
+                            f"(zorunlu kılan: {', '.join(owners)})")})
+    return reasons
+
+
 def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
               no_llm: bool = False, preset_name: str = "generic",
               req_prefixes: str | None = None, quiet: bool = False,
@@ -115,8 +175,15 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
     by_priority: dict[str, int] = {}
     for f in findings:
         by_priority[f.priority] = by_priority.get(f.priority, 0) + 1
+
+    # v4.4 — değerlendirilebilirlik: sessiz geçişler OK üretemez.
+    member_presets = _member_presets(preset_name)
+    c5_selected = not selected or "C5" in selected
+    reasons = evaluability_reasons(ctx, preset, member_presets, results,
+                                   c5_selected,
+                                   prefix_override=bool(req_prefixes))
     verdict = "HOLD" if (by_priority.get("P0", 0) or by_priority.get("P1", 0)) \
-        else "OK"
+        else ("INCOMPLETE" if reasons else "OK")
 
     # ajan katmanı (opsiyonel LLM) — check sonuçlarını asla değiştirmez
     summary_text, llm_info = (None, None)
@@ -124,6 +191,7 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
         summary_text, llm_info = llm_summary(findings, {
             "target_file_count": file_count,
             "verdict": verdict,
+            "incomplete_reasons": reasons,
             "run_id": run_id,
             "preset": preset.name,
         })
@@ -192,7 +260,8 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
         target_readonly_verified=readonly_ok,
         checks=[r.to_dict() for r in results],
         findings_total=len(findings), findings_by_priority=by_priority,
-        verdict=verdict, agent_mode=agent_mode, llm=llm_info,
+        verdict=verdict, incomplete_reasons=reasons,
+        agent_mode=agent_mode, llm=llm_info,
         duration_s=time.perf_counter() - t_start,
         known_limitations=KNOWN_LIMITATIONS,
         claim_levels_note=("Check bulguları Verified (deterministik, tekrarlanabilir); "
@@ -208,7 +277,8 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
     # ---- bulgu → profil atfı (S4): her bulgunun hangi seçili profil(ler)
     # kuralından kaynaklandığı rapora yazılır. Motor (C1–C7) değişmez;
     # atıf, bulgu mesajları ile profil kuralları eşleştirilerek hesaplanır.
-    member_presets = _member_presets(preset_name)
+    # (member_presets yukarıda, değerlendirilebilirlik hesabında
+    # hesaplandı ve burada yeniden kullanılır.)
     finding_profiles: dict[str, list[str]] = {}
     for f in findings:
         fid = getattr(f, "finding_id", None)
@@ -247,6 +317,13 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
         print(f"Salt-okunur kanıtı: "
               f"{'✅ hedef değişmedi' if readonly_ok else '❌ DOĞRULANAMADI'}")
         print(f"Kapı kararı: {verdict}")
+        if verdict == "INCOMPLETE":
+            print("Değerlendirilemedi — bu karar uygunluk kanıtı değildir:")
+            for r in reasons:
+                print(f"  - [{r['code']}] {r['message']}")
+        elif reasons:
+            print(f"Not: {len(reasons)} değerlendirilebilirlik gerekçesi "
+                  f"kaydedildi (kararı ezmedi)")
         if draft_info:
             print(f"Kayıt taslağı (T1 — onay bekler): "
                   f"{out_dir / 'registry-draft.yaml'} "
@@ -266,6 +343,7 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
         print(f"Manifest: {out_dir / 'run_manifest.json'}")
     return {"run_id": run_id, "out_dir": out_dir, "manifest": manifest,
             "findings": findings, "verdict": verdict,
+            "incomplete_reasons": reasons,
             "readonly_verified": readonly_ok}
 
 
@@ -332,8 +410,9 @@ def main(argv=None) -> int:
     except (NotADirectoryError, FileNotFoundError, ValueError) as exc:
         print(f"HATA: {exc}", file=sys.stderr)
         return 2
-    if args.fail_on_hold and result["verdict"] == "HOLD":
-        print("CI: kapı kararı HOLD — çıkış kodu 1", file=sys.stderr)
+    if args.fail_on_hold and result["verdict"] in ("HOLD", "INCOMPLETE"):
+        print(f"CI: kapı kararı {result['verdict']} — çıkış kodu 1",
+              file=sys.stderr)
         return 1
     return 0
 

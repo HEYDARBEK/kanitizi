@@ -265,41 +265,58 @@ class SamplePackageRunTests(unittest.TestCase):
                                 f"{missing} P0 olarak bulunamadı")
 
     def test_wrong_profile_finds_gap(self):
-        """Çapraz doğrulama: yanlış profil kendi paketinde sessiz geçer,
-        doğrusu bulgu üretir (davranış ayrımı görünür)."""
+        """Çapraz doğrulama (v4.4): yanlış profil artık sessiz OK
+        vermez — INCOMPLETE döner ve profil uygulanamazlık gerekçesi
+        taşır; doğru profil bulgu üretir (davranış ayrımı görünür)."""
         res = cli.run_audit(str(PKGS / "29148-broken"), self.tmp,
                             no_llm=True, preset_name="iec61508")
-        self.assertEqual(res["verdict"], "OK")   # REQ bu profilde izlenmez
+        self.assertEqual(res["verdict"], "INCOMPLETE")
+        codes = [r["code"] for r in res["incomplete_reasons"]]
+        self.assertIn("profile_not_applicable", codes)
         res = cli.run_audit(str(PKGS / "29148-broken"), self.tmp,
                             no_llm=True, preset_name="iso29148")
         self.assertEqual(res["verdict"], "HOLD")
 
     def test_profile_link_fields_differ(self):
-        """Motor davranışı (C5 kaynak yorumu): zorunlu bağlantı alanı
-        registry'de SÜTUN olarak yoksa kontrol sessiz geçer — 'boş'
-        sayılmaz. 29119 paketi (design sütunsuz) iso29148 ile OK verir.
-        İkinci dalga adayı: 'zorunlu sütun eksik' uyarısı."""
+        """v4.4: zorunlu bağlantı alanı registry'de SÜTUN olarak yoksa
+        kontrol sessiz GEÇMEZ — kapanış o alan için doğrulanamaz:
+        INCOMPLETE + missing_link_column gerekçesi (bulgu üretilmez).
+        29119 paketi (design sütunsuz) iso29148 ile INCOMPLETE verir."""
         res = cli.run_audit(str(PKGS / "29119-sample"), self.tmp,
                             no_llm=True, preset_name="iso29148")
-        self.assertEqual(res["verdict"], "OK")
+        self.assertEqual(res["verdict"], "INCOMPLETE")
+        reasons = res["incomplete_reasons"]
+        col = [r for r in reasons if r["code"] == "missing_link_column"]
+        self.assertEqual(len(col), 1)
+        self.assertEqual(col[0]["field"], "design")
+        # bulgu ÜRETİLMEZ — sessiz geçişin yerini dürüst gerekçe alır
+        self.assertEqual(len(res["findings"]), 0)
 
-    def test_unmatched_prefix_is_silent(self):
-        """Motor notu: profil pakette hiç gereksinim tanımıyorsa OK verir
-        ama registry'deki tüm id'ler 'orphan' uyarısı (P2) üretir — yanlış
-        profil seçiminin görülebilir işareti."""
+    def test_unmatched_prefix_is_incomplete(self):
+        """v4.4: profil pakette hiç gereksinim tanımıyorsa OK üretmez
+        — INCOMPLETE döner; registry'deki tüm id'ler 'orphan' uyarısı
+        (P2) üretmeye devam eder (bulgu seti v4.3 ile aynı)."""
         res = cli.run_audit(str(PKGS / "29148-sample"), self.tmp,
                             no_llm=True, preset_name="iec61508")
-        self.assertEqual(res["verdict"], "OK")
+        self.assertEqual(res["verdict"], "INCOMPLETE")
         self.assertEqual(len(res["findings"]), 1)
         self.assertTrue(any(f.priority == "P2" for f in res["findings"]))
+        named = [r["profile"] for r in res["incomplete_reasons"]
+                 if r["code"] == "profile_not_applicable"]
+        self.assertEqual(named, ["iec61508"])
 
     def test_multi_profile_run_on_fixture(self):
+        """Çoklu profil: birleşik manifest adı korunur; uygulanamayan
+        üye profil INCOMPLETE gerekçesinde adıyla belirtilir (v4.4)."""
         res = cli.run_audit(str(PKGS / "29148-sample"), self.tmp,
                             no_llm=True,
                             preset_name="iso29148,iec61508")
-        self.assertEqual(res["verdict"], "OK")
+        self.assertEqual(res["verdict"], "INCOMPLETE")
         # manifest'te birleşik profil adı görünmeli
         self.assertEqual(res["manifest"].preset, "iso29148+iec61508")
+        named = [r["profile"] for r in res["incomplete_reasons"]
+                 if r["code"] == "profile_not_applicable"]
+        self.assertEqual(named, ["iec61508"])
 
 
 class CliListStandardsTests(unittest.TestCase):
@@ -484,6 +501,48 @@ class MultiProfileWebE2E(_WebBase):
             time.sleep(1)
         self.assertEqual(run["status"], "done")
         self.assertEqual(run["verdict"], "OK")
+
+    def test_incomplete_run_via_web(self):
+        """v4.4: değerlendirilemeyen koşum Web'de INCOMPLETE görünür —
+        yanlış-OK artık arayüzde de sansürlenmez."""
+        op = self._opener()
+        self._post(op, "/register", urllib.parse.urlencode(
+            {"org": "profil-org4", "email": "p4@t.test",
+             "password": "parola-123"}).encode())
+        r = self._post(op, "/projects", urllib.parse.urlencode(
+            {"name": "Değerlendirilemez", "description": "",
+             "preset": "generic"}).encode())
+        pid = r.url.rstrip("/").split("/")[-1]
+        # v44 wrong-profile paketi: UR-001 dolu, iso26262 önekleri yok
+        pkg = self._zip_pkg(Path(__file__).parent / "fixtures" /
+                            "v44" / "wrong-profile")
+        body, ctype = self._multipart({}, [("files", "paket.zip", pkg)])
+        req = urllib.request.Request(
+            self._url(f"/projects/{pid}/packages"), data=body,
+            headers={"Content-Type": ctype}, method="POST")
+        op.open(req, timeout=60)
+        pkgs = self.db.project_packages(
+            self.db.one("SELECT org_id FROM projects WHERE id=?",
+                        (pid,))["org_id"], pid)
+        data = urllib.parse.urlencode(
+            {"package": pkgs[0]["id"], "preset": "iso26262",
+             "compare": "", "brand": ""}).encode()
+        r = self._post(op, f"/projects/{pid}/runs", data)
+        rid = r.url.rstrip("/").split("/")[-1]
+        for _ in range(90):
+            run = self.db.one(
+                "SELECT status, verdict FROM runs WHERE id=?", (rid,))
+            if run and run["status"] in ("done", "error"):
+                break
+            time.sleep(1)
+        self.assertEqual(run["status"], "done")
+        self.assertEqual(run["verdict"], "INCOMPLETE")
+        # run detay sayfası INCOMPLETE rozetini ve gerekçe kutusunu taşır
+        page = op.open(self._url(f"/runs/{rid}"), timeout=30).read()
+        html = page.decode("utf-8")
+        self.assertIn("INCOMPLETE", html)
+        self.assertIn("Değerlendirilemedi", html)
+        self.assertIn("profile_not_applicable", html)
 
     def test_multi_preset_form_renders(self):
         """Proje sayfasında çoklu select ve tüm profiller listelenir."""

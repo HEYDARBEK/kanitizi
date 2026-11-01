@@ -38,8 +38,9 @@ python webapp.py                     # http://127.0.0.1:8780
 4. **Koşum başlatın** — paket seçin, bir veya birden çok profil seçin
    (Ctrl/Cmd ile çoklu: örn. `iso26262` + `iso21434`), karşılaştırma
    yapmak isterseniz önceki koşumu seçin.
-5. **Sonucu okuyun** — kapı kararı (OK/HOLD), öncelik dağılımı ve
-   bulgu listesi; tam raporu `report.html` / `report.md` olarak indirin.
+5. **Sonucu okuyun** — kapı kararı (OK / HOLD / INCOMPLETE), öncelik
+   dağılımı ve bulgu listesi; tam raporu `report.html` / `report.md`
+   olarak indirin.
 
 ### B) CLI (otomasyon için)
 
@@ -47,7 +48,7 @@ python webapp.py                     # http://127.0.0.1:8780
 python run.py --target <paket-klasoru> --preset iso26262 --no-llm
 python run.py --target <paket> --preset "iso26262,iso21434"   # çoklu profil
 python run.py --target <paket> --preset iso29148 --draft-registry
-python run.py --target <paket> --fail-on-hold; echo $?        # CI: HOLD→1
+python run.py --target <paket> --fail-on-hold; echo $?        # CI: HOLD/INCOMPLETE→1
 ```
 
 Tüm çıktı `output/<run_id>/` altına yazılır; **hedef pakete asla
@@ -78,7 +79,13 @@ yazılmaz** (koşum öncesi/sonrası SHA-256 özeti doğrulanır).
 ## 4. Rapor nasıl okunur
 
 - **Kapı kararı:** P0 (release blocker) bulgu yoksa **OK**, varsa
-  **HOLD**. P1/P2 bulgular kararı tek başına etkilemez.
+  **HOLD**. P1/P2 bulgular kararı tek başına etkilemez. Denetim kapsam
+  koşulları sağlanmadan tamamlandıysa (seçilen profil pakette hiç
+  gereksinim öneki eşleştiremedi, zorunlu iz kolonu registry'de hiç
+  yok ya da bir kontrol teknik hata verdi) karar **INCOMPLETE**'tir —
+  bu bir hata listesi değil, "bu paket için sonuç söylenemez"
+  bildirimidir; gerekçeler raporun "Değerlendirilemedi" bölümünde
+  listelenir ve INCOMPLETE koşum uygunluk kanıtı olarak kullanılamaz.
 - **Bulgu satırı:** `check · öncelik · iddia seviyesi` + mesaj + kanıt
   (dosya/satır) + remedy önerisi. Örnek:
   `C5 · P0 · Verified — İzlenebilirlik kapanışı eksik: REQ-003
@@ -125,6 +132,7 @@ requirements:
 | "registry'de girdisiz: X" (P0) | Dokümanda tanımlı id kayıtta yok | Registry'ye girdi ekleyin ya da `--draft-registry` taslağını kullanın |
 | "tanımsız id" (P2) | Kayıtta id var, dokümanda yok | Kimliği düzeltin; kasıtlıysa kayıttan çıkarın |
 | 0 bulgu ama beklenti yüksek | Profil paketinizin kalıplarını tanımıyor | `--list-standards`, `--req-prefixes`, özel YAML |
+| INCOMPLETE | Paket bu profil/koşullar altında değerlendirilemedi (yanlış profil, eksik iz kolonu, teknik hata) | Gerekçeleri raporun "Değerlendirilemedi" bölümünde okuyun; profili düzeltin ya da eksik kolonu ekleyin |
 | HOLD ama acil | P0'ları kapatın; P1/P2 ertelenebilir | Kararı değil bulguyu kapatın — araç doğru çalışıyor |
 
 ## 8. Sorumluluk sınırı

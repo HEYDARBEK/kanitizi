@@ -79,8 +79,16 @@ manifest'e yazılır); **bulgu kümesi asla etkilenmez**.
   gereksinim kaynağı olarak taranır (SPEC-OBJECT başına satır).
 - **Koşum karşılaştırma** (`--compare <RUN_ID>`): önceki koşuma göre
   yeni / çözülen / değişmeyen bulgu farkı — regresyon takibi.
-- **CI desteği:** `--fail-on-hold` (kapı kararı HOLD → çıkış kodu 1) ve
-  `.github/workflows/audit.yml` örnek iş akışı.
+- **CI desteği:** `--fail-on-hold` (kapı kararı HOLD **veya**
+  INCOMPLETE → çıkış kodu 1) ve `.github/workflows/audit.yml` örnek iş
+  akışı.
+- **Değerlendirilebilirlik kararı (v4.4):** kapı kararı yalnız
+  gerçekten tamamlanmış denetimlerde **OK** olur. Profil önekleri
+  pakette hiç eşleşmediğinde, zorunlu iz kolonu registry'de hiç
+  yokken veya bir kontrol teknik hata verdiğinde karar
+  **INCOMPLETE**'tir — sessizce OK üretilmez; gerekçeler
+  `run_manifest.json` içinde `incomplete_reasons` olarak taşınır ve
+  raporlarda "Değerlendirilemedi" bölümünde listelenir.
 
 ## v3 özellikleri
 

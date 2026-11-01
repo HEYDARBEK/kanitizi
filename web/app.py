@@ -344,6 +344,19 @@ class Handler(BaseHTTPRequestHandler):
             if not run:
                 return self._send_html(templates.error_page(
                     user, 404, "Koşum bulunamadı."), 404)
+            # v4.4 — INCOMPLETE gerekçeleri motor manifestından okunur
+            # (salt-okunur; run satırına geçici alan olarak eklenir)
+            if run.get("engine_run_id"):
+                mf = (runs_dir(self.data_root, run["org_id"],
+                               run["project_id"])
+                      / run["engine_run_id"] / "run_manifest.json")
+                if mf.is_file():
+                    try:
+                        man = json.loads(mf.read_text(encoding="utf-8"))
+                        run = {**run, "incomplete_reasons":
+                               man.get("incomplete_reasons") or []}
+                    except (ValueError, OSError):
+                        pass
             return self._send_html(templates.run_page(user, run))
         if len(parts) == 4 and parts[0] == "runs" and parts[2] == "files":
             return self._serve_run_file(user, parts[1], parts[3])

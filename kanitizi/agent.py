@@ -130,7 +130,13 @@ def _template_summary(findings: list[Finding], meta: dict) -> str:
         + ("P0/P1 sınıfı deterministik hatalar varsa paketin kendi "
            "validation-protocol'üne göre release HOLD durumundadır. "
            if verdict == "HOLD" else
-           "Kritik deterministik hata bulunmadı; kalan bulgular uyarı düzeyinde. ")
+           (f"Denetim {len(meta.get('incomplete_reasons') or [])} "
+            "gerekçeyle INCOMPLETE: kapsam koşulları sağlanmadan "
+            "tamamlandı (profil uygulanabilirliği, eksik iz kolonu "
+            "veya teknik hata). Bu koşum uygunluk kanıtı olarak "
+            "kullanılamaz. "
+            if verdict == "INCOMPLETE" else
+            "Kritik deterministik hata bulunmadı; kalan bulgular uyarı düzeyinde. "))
         + "(Şablon özeti — LLM katmanı bu koşumda devre dışı; bulguların tamamı "
           "deterministik ve Verified seviyesindedir.)"
     )

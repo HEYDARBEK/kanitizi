@@ -10,7 +10,8 @@ from . import auditlog
 
 e = html.escape
 
-_VERDICT_BADGE = {"HOLD": "badge-hold", "OK": "badge-ok"}
+_VERDICT_BADGE = {"HOLD": "badge-hold", "OK": "badge-ok",
+                  "INCOMPLETE": "badge-P2"}
 _STATUS_BADGE = {"queued": "badge-muted", "running": "badge-run",
                  "done": "badge-ok", "error": "badge-hold"}
 
@@ -408,6 +409,16 @@ def run_page(user: dict, run: dict) -> bytes:
     verdict = run.get("verdict") or ""
     vb = (f'<span class="badge {_VERDICT_BADGE.get(verdict, "badge-muted")}">'
           f'KAPI KARARI: {e(verdict)}</span>')
+    # v4.4 — INCOMPLETE gerekçeleri (app.py manifest'ten ekler)
+    inc_html = ""
+    reasons = run.get("incomplete_reasons") or []
+    if reasons:
+        items = "".join(
+            f"<li><b>[{e(str(r.get('code')))}]</b> "
+            f"{e(str(r.get('message', '')))}</li>" for r in reasons)
+        inc_html = (f'<div class="warn"><b>Değerlendirilemedi — nedenler'
+                    f'</b><ul>{items}</ul>'
+                    f'Bu koşum uygunluk kanıtı olarak kullanılamaz.</div>')
     prio = run.get("findings_by_priority") or "{}"
     try:
         prio = json.loads(prio) if isinstance(prio, str) else prio
@@ -427,6 +438,7 @@ def run_page(user: dict, run: dict) -> bytes:
     <span class="stat muted">ön ayar: {e(run['preset'])}</span>
     <span class="stat muted">{e((run.get('finished_at') or '')[:19].replace('T', ' '))}</span>
   </div>
+  {inc_html}
   <div class="downloads">
     <a class="btn btn-sm" href="/runs/{e(rid)}/files/report.html">📄 Rapor (HTML)</a>
     <a class="btn btn-sm" href="/runs/{e(rid)}/files/report.md">📝 Rapor (Markdown)</a>

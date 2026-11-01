@@ -1,0 +1,9 @@
+version: "1.0.0"
+status: fixture registry; full closure for UR-001.
+requirements:
+  - id: UR-001
+    design: [DES-001]
+    contract: [CON-001]
+    tests: []
+    evals: [EVAL-001]
+    evidence: [EVID-001]

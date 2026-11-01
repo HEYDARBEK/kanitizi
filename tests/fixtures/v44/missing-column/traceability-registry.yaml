@@ -1,0 +1,8 @@
+version: "1.0.0"
+status: fixture registry; 'tests' column intentionally absent.
+requirements:
+  - id: UR-001
+    design: [DES-001]
+    contract: [CON-001]
+    evals: [EVAL-001]
+    evidence: [EVID-001]

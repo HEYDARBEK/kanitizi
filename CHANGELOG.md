@@ -1,5 +1,55 @@
 # Kanıtİzi Değişim Günlüğü
 
+## 4.4.0 (2026-10-31)
+
+**Değerlendirilebilirlik dalgası — yanlış OK'nun önlenmesi.**
+Kural: OK yalnız gerçekten tamamlanmış ve kapsam koşullarını karşılamış
+denetimlerde kullanılır. Motor C1–C7'nin bulgu ÜRETİMİ değişmedi
+(bulgu seti v4.3 ile birebir aynı — evaluate F1 = 1.00 korundu);
+değişen şey karardır:
+
+- **Yeni kapı kararı: INCOMPLETE** (HOLD > INCOMPLETE > OK önceliği).
+  Tetikleyiciler (deterministik, salt-okunur hesap, bulgu üretmez):
+  - `profile_not_applicable` — seçili üye profilin gereksinim önekleri
+    pakette hiçbir gereksinimle eşleşmedi (v4.3'te sessiz OK + yalnız
+    orphan P2); çoklu seçimde uygulanamayan her profil gerekçede adıyla
+    belirtilir.
+  - `missing_link_column` — profilin zorunlu kıldığı iz kolonu
+    registry'de hiç yok; kapanış o alan için doğrulanamaz (v4.3'te
+    sessiz geçiş; "İkinci dalga adayı" notu kapanmıştır). Kolon VAR
+    ama değer boş olan durum eski davranışında kalır: P2 uyarı bulgusu,
+    karar değişmez.
+  - `check_error` — bir kontrol teknik hata ile çalıştırılamadı
+    (v4.3'te findings boşsa OK dönebilirdi).
+- **Gerekçeler her yerde tutarlı:** `run_manifest.json` →
+  `incomplete_reasons` (kod/mesaj/profil/alan); rapor.md'ye
+  "Değerlendirilemedi — nedenler" bölümü; report.html'e turuncu
+  verdict rozeti + gerekçe kutusu; Web run rozeti; serve.py UI;
+  şablon yönetici özeti INCOMPLETE'i açıklar.
+- **CLI:** `--fail-on-hold` artık INCOMPLETE'ta da çıkış kodu 1 verir
+  (DİKKAT — davranış değişikliği: bu koşullar v4.3'te çıkış 0
+  üretiyordu); INCOMPLETE koşumlarında gerekçeler konsola yazılır.
+- **Kapsam kuralı:** değerlendirilebilirlik yalnız C5 seçili
+  koşumlarda hesaplanır — bilinçli check alt kümesi koşan kullanıcı
+  bilinçli kısmi denetim yapmıştır. `--req-prefixes` override'ında
+  uygulanabilirlik override listesiyle ölçülür.
+- **Test bağımsızlığı (kullanıcı talebi 5):** yeni
+  tests/fixtures/v44/* paketleri elle yazıldı; beklenen sonuçlar
+  koşum çıktısından türetilmedi. Mevcut GT envanteri denetlendi:
+  eval/blueprint.json döngüseldir AMA kendini "REGRESYON GÖSTERGESİ,
+  doğruluk GT'si DEĞİL" olarak beyan eder; doğruluk GT'leri
+  (customer/reqif/validation) kusur tohumlayıcı koddan ve koşumdan
+  önce yazılmış ground_truth.md'den türer — döngüsel doğrulama yok,
+  F1 = 1.00 tüm paketlerde.
+- **Yeni testler:** tests/test_evaluability.py (13 test: RED→GREEN
+  süreciyle) + Web E2E INCOMPLETE koşumu + 4 mevcut test yeni
+  davranışa güncellendi (eski 'sessiz OK' kilitleri). 167 test.
+- **Doğrulanmış davranış kapıları:** Blueprint referans koşumu
+  (verdict HOLD, 8 bulgu, gerekçe yok — değişmedi); validation
+  01_clean_complete OK/0 bulgu (temiz paket reddedilmedi);
+  demo paketleri: iso26262 HOLD (değişmedi), generic HOLD + 2
+  missing_link_column gerekçesi (karar değişmedi, not düştü).
+
 ## 4.3.2 (2026-10-31)
 
 **Kalite dalgası — katalog dürüstlüğü, bulgu atfı, tam FP/FN matrisi.**

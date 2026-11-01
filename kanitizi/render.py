@@ -18,7 +18,8 @@ _STATUS_LEGEND = ("_Durum gösterimi: ✅ geçti (bulgu yok) · ⚠️ uyarı (y
                   "uyarı/bilgi bulgusu) · ❌ bulgu (en az bir hata bulgusu) · "
                   "💥 kontrol hatası (check çöktü, koşum sürdü) · ⏭️ atlandı "
                   "(bu koşumda seçilmedi). Kapı kararı: HOLD = P0/P1 bulgu "
-                  "var; OK = yok._")
+                  "var; INCOMPLETE = denetim kapsam koşulları sağlanmadan "
+                  "tamamlanamadı; OK = yok._")
 
 
 def _group(findings: list[Finding]) -> dict[str, list[Finding]]:
@@ -128,6 +129,21 @@ def _markdown(m: RunManifest, findings: list[Finding],
         "",
         summary,
         "",
+    ]
+    if getattr(m, "incomplete_reasons", None):
+        lines += [
+            "## Değerlendirilemedi — nedenler",
+            "",
+            "> Kapı kararı **INCOMPLETE**: denetim, kapsam koşulları "
+            "sağlanmadan tamamlandı. Bu koşum uygunluk kanıtı olarak "
+            "**kullanılamaz**; aşağıdaki koşullar giderilmeden paket "
+            "hakkında sonuç çıkarılamaz.",
+            "",
+        ]
+        for r in m.incomplete_reasons:
+            lines.append(f"- **[{r['code']}]** {r['message']}")
+        lines.append("")
+    lines += [
         "## Kontrol sonuçları",
         "",
         "| Check | Ad | Durum | Bulgu | Süre |",
@@ -236,6 +252,11 @@ font-weight:700;color:#fff;}
 font-weight:700;display:inline-block;margin:6px 0;}
 .verdict-OK{background:#1e8449;color:#fff;padding:6px 14px;border-radius:6px;
 font-weight:700;display:inline-block;margin:6px 0;}
+.verdict-INCOMPLETE{background:#b9770e;color:#fff;padding:6px 14px;border-radius:6px;
+font-weight:700;display:inline-block;margin:6px 0;}
+.incomplete-box{border:1px solid #b9770e;background:#fdf6e3;padding:8px 14px;
+margin:10px 0;border-radius:6px;}
+.incomplete-box ul{margin:6px 0 2px 0;}
 .finding{border-left:4px solid var(--accent,#4a6fa5);padding:8px 12px;margin:10px 0;
 background:var(--background,#fff);box-shadow:0 1px 2px rgba(0,0,0,.06);}
 .finding .ev{color:var(--muted-foreground,#666);font-size:.85rem;margin-top:4px;}
@@ -251,6 +272,17 @@ def _html(m: RunManifest, findings: list[Finding],
           profile_context: dict | None = None) -> str:
     e = html.escape
     target_display = getattr(m, "target_label", None) or m.target_path
+    incomplete_html = ""
+    if getattr(m, "incomplete_reasons", None):
+        items = "".join(
+            f"<li><b>[{e(str(r.get('code')))}]</b> "
+            f"{e(str(r.get('message', '')))}</li>"
+            for r in m.incomplete_reasons)
+        incomplete_html = (
+            '<div class="incomplete-box"><b>Değerlendirilemedi — nedenler.'
+            "</b> Denetim kapsam koşulları sağlanmadan tamamlandı; bu "
+            "koşum uygunluk kanıtı olarak kullanılamaz."
+            f"<ul>{items}</ul></div>")
     rows_meta = "".join(
         f"<tr><td>{e(k)}</td><td>{e(str(v))}</td></tr>" for k, v in [
             ("Hedef", target_display),
@@ -325,6 +357,7 @@ def _html(m: RunManifest, findings: list[Finding],
 {f'<p>Hazırlayan: <b>{e(m.brand)}</b> (white-label)</p>' if getattr(m,'brand','') else ''}
 <p><code>{e(m.run_id)}</code> · araç v{e(m.tool_version)}</p>
 <div class="verdict-{e(m.verdict)}">KAPI KARARI: {e(m.verdict)}</div>
+{incomplete_html}
 <table class="meta"><tbody>{rows_meta}</tbody></table>
 <h2>Yönetici özeti <small>(ajan modu: {e(agent_mode)} —
 {'LLM, <i>Observed</i>' if agent_mode=='llm' else 'şablon, deterministik'})</small></h2>

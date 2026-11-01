@@ -81,7 +81,7 @@ class RunManifest:
     checks: List[dict]
     findings_total: int
     findings_by_priority: dict
-    verdict: str  # HOLD | OK
+    verdict: str  # HOLD | INCOMPLETE | OK (v4.4)
     agent_mode: str  # llm | fallback | disabled
     llm: Optional[dict]
     duration_s: float
@@ -92,6 +92,9 @@ class RunManifest:
     registry_draft: Optional[dict] = None   # v2: taslak üretildiyse özeti
     comparison: Optional[dict] = None       # v2: önceki koşumla fark
     brand: str = ""                         # v3: white-label etiketi
+    # v4.4 — değerlendirilebilirlik gerekçeleri: verdict INCOMPLETE ise
+    # boş olmayan liste; OK'da boş; HOLD'da kayıtlı kalabilir.
+    incomplete_reasons: List[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
