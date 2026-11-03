@@ -36,7 +36,7 @@ button{background:#4a6fa5;color:#fff;border:none;padding:8px 22px;border-radius:
 button:hover{background:#3a5a90;}
 .verdict-HOLD{background:#c0392b;color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;}
 .verdict-OK{background:#1e8449;color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;}
-.verdict-INCOMPLETE{background:#b9770e;color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;}
+.verdict-INCOMPLETE{background:#8a6a00;color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;}
 code{background:#eef;padding:1px 4px;border-radius:3px;}
 .msg{margin:10px 0;padding:8px 14px;border-left:4px solid #c0392b;background:#fff;}
 """

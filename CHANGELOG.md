@@ -1,5 +1,26 @@
 # Kanıtİzi Değişim Günlüğü
 
+## 4.4.1 (2026-11-03) — Pilot öncesi UI düzeltmeleri
+
+**Mobil (≤860px):** nav `flex-wrap` ile satırlara bölünür (390px'te yatay
+taşma sıfır — gerçek Chrome'da ölçüldü); `.grid-2` tek kolona iner; geniş
+tablolar `overflow-x:auto` kart kapsayıcısında kaydırılır.
+
+**Kontrast (WCAG AA):** INCOMPLETE rozeti `#b9770e` → `#8a6a00` (beyaz
+metinle 5.2:1); nav'daki ghost "Çıkış" butonu `#0b7568` → `#cfe6e2`
+(~11:1). Alpha-aware tarayıcı içi tarama: kritik sayfalarda 4.5 altı kalmadı.
+
+**Erişilebilirlik:** flash hataları `role="alert"`, bilgi mesajları
+`aria-live="polite"`; tutarlı `:focus-visible`; karar rozetleri renk +
+ikon (⛔/✓/⚠) + Türkçe açıklama ile ayırt edilir.
+
+**Rapor UX:** D18/T1/D19 iç kodları ana rapor yüzeyinden kaldırıldı;
+yönetici özeti 5 bloklu yapıya geçti (karar → gerekçe → bulgu sayısı →
+öncelikli bulgu → kapsam); rapor başlıkları hedef paket adını taşır, koşum
+kimliği meta tablosunda; CLI manifesti mutlak yol yerine hedef dizin adını
+yazar; "Bilinen sınırlamalar" müşteri odaklı 6 maddeye indi; LLM özet
+prompt'u aynı 5 bloklu yapıyı ister.
+
 ## 4.4.0 (2026-10-31)
 
 **Değerlendirilebilirlik dalgası — yanlış OK'nun önlenmesi.**

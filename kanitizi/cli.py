@@ -44,20 +44,17 @@ def _member_presets(preset_name: str) -> list:
     return [load_profiles(spec)]
 
 KNOWN_LIMITATIONS = [
-    "v1 yalnızca yapısal/deterministik kuralları denetler; doküman içeriğinin "
-    "anlamsal kalitesi ölçülmez.",
-    "Aynı sayfa çapaları (#anchor) ve dış (http/https) linkler kapsam dışıdır.",
-    "docx/xlsx bulgularındaki satır numaraları paragraf/satır indeksidir "
-    "(dosya biçimi gerçek satır numarası taşımaz).",
-    "validation-protocol'in bütçe aritmetiği, izin eşleme ve durum-değişmezi "
-    "kontrolleri v2 kapsamıdır.",
-    "Yönetici özeti LLM ile üretildiyse Observed seviyesindedir; bulgu kümesi "
-    "bundan etkilenmez.",
+    "Denetim yapısal ve deterministiktir; doküman içeriğinin anlamsal "
+    "(semantik) kalitesi ölçülmez.",
+    "Aynı sayfa içi çapalar (#anchor) ve dış (http/https) bağlantılar "
+    "kapsam dışıdır.",
+    "Word/Excel bulgularındaki satır numaraları paragraf/satır "
+    "indeksidir; dosya biçimi gerçek satır numarası taşımaz.",
+    "Yönetici özeti LLM ile üretildiyse Observed seviyesindedir; bulgu "
+    "kümesi bundan etkilenmez.",
     "LLM özeti etkinse bulgu metinleri (dosya adları ve kanıt satırları "
-    "dahil) yapılandırılmış biçimde LLM sağlayıcısına gönderilir; hassas "
-    "paketlerde --no-llm kullanın.",
-    "Doğruluk metrikleri (precision/recall/F1) tools/evaluate.py "
-    "değerlendirme altyapısı ile ayrıca ölçülür.",
+    "dahil) yapılandırılmış biçimde LLM sağlayıcısına gönderilir; "
+    "hassas paketlerde --no-llm kullanın.",
     "Rapor dili Türkçedir.",
 ]
 
@@ -255,7 +252,9 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
     manifest = RunManifest(
         run_id=run_id, tool=TOOL_NAME, tool_version=__version__,
         started_at=started_at, finished_at=finished_at,
-        target_path=str(ctx.root), target_file_count=file_count,
+        target_path=ctx.root.name,  # yalnız dizin adı — mutlak yerel yol
+                                   # müşteri raporlarına/manifestine sızmaz
+        target_file_count=file_count,
         target_digest_before=digest_before, target_digest_after=digest_after,
         target_readonly_verified=readonly_ok,
         checks=[r.to_dict() for r in results],

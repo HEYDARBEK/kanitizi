@@ -9,6 +9,10 @@ from .models import Finding, RunManifest
 
 _PRIORITY_LABEL = {"P0": "P0 — release blocker", "P1": "P1 — kritik",
                    "P2": "P2 — önemli", "P3": "P3 — bilgi/ufak"}
+# karar durumları renkle birlikte ikon ve metinle de ayırt edilir
+_V_ICON = {"HOLD": "⛔", "OK": "✓", "INCOMPLETE": "⚠"}
+_V_DESC = {"HOLD": "geçmez", "OK": "geçti",
+           "INCOMPLETE": "değerlendirilemedi"}
 _ORDER = ["P0", "P1", "P2", "P3"]
 _STATUS_LABEL = {"pass": "✅ geçti", "warn": "⚠️ uyarı", "fail": "❌ bulgu",
                  "error": "💥 kontrol hatası", "skipped": "⏭️ atlandı"}
@@ -99,7 +103,7 @@ def _markdown(m: RunManifest, findings: list[Finding],
               profile_context: dict | None = None) -> str:
     target_display = getattr(m, "target_label", None) or m.target_path
     lines = [
-        f"# Kanıtİzi Denetim Raporu — {m.run_id}",
+        f"# Kanıtİzi Denetim Raporu — {target_display}",
         "",
     ]
     if getattr(m, "brand", ""):
@@ -110,6 +114,7 @@ def _markdown(m: RunManifest, findings: list[Finding],
         "| Alan | Değer |",
         "|---|---|",
         f"| Hedef | `{target_display}` |",
+        f"| Koşum kimliği | `{m.run_id}` |",
         f"| Dosya sayısı | {m.target_file_count} |",
         f"| Başlangıç / süre | {m.started_at} / {m.duration_s:.1f} sn |",
         f"| Salt-okunur kanıtı | "
@@ -182,13 +187,13 @@ def _markdown(m: RunManifest, findings: list[Finding],
         by_prefix = ", ".join(f"{p}: {n}" for p, n in
                               sorted(draft.get("by_prefix", {}).items()))
         lines += [
-            "## Kayıt taslağı (T1 — insan onayı bekler)",
+            "## Kayıt taslağı — insan onayı bekler",
             "",
             f"- Dosya: `{draft.get('path', 'registry-draft.yaml')}`",
             f"- Eksik gereksinim: {draft.get('missing_total', '?')} ({by_prefix})",
             f"- {draft.get('approval', '')}",
             "- Araç hedef pakete hiçbir koşulda yazmaz; taslağın registry'ye "
-            "uygulanması kayıtlı insan onayı (D19) ile elle yapılır.",
+            "uygulanması kayıtlı bir insan onayı ile elle yapılır.",
         ]
         if draft.get("c5_auto_added"):
             lines.append("- Not: --draft-registry bu koşumda C5'i otomatik "
@@ -211,7 +216,7 @@ def _markdown(m: RunManifest, findings: list[Finding],
             lines += ["Çözülen bulgular:"] + \
                      [f"- ✅ {t[:160]}" for t in comp["resolved"]] + [""]
     lines += [
-        "## İddia seviyeleri (D18)",
+        "## İddia seviyeleri",
         "",
         "- Tüm check bulguları **Verified**: deterministik üretilmiştir ve aynı "
         "girdiyle tekrarlanabilir.",
@@ -229,7 +234,7 @@ def _markdown(m: RunManifest, findings: list[Finding],
         "## Kanıt dosyaları",
         "",
         "- `findings.jsonl` — makine-okunur bulgu kayıtları",
-        "- `run_manifest.json` — D18 formatında koşum manifestı (hedef hash'leri dahil)",
+        "- `run_manifest.json` — koşum manifestı (hedef özetleri dahil)",
     ]
     return "\n".join(lines) + "\n"
 
@@ -252,9 +257,9 @@ font-weight:700;color:#fff;}
 font-weight:700;display:inline-block;margin:6px 0;}
 .verdict-OK{background:#1e8449;color:#fff;padding:6px 14px;border-radius:6px;
 font-weight:700;display:inline-block;margin:6px 0;}
-.verdict-INCOMPLETE{background:#b9770e;color:#fff;padding:6px 14px;border-radius:6px;
+.verdict-INCOMPLETE{background:#8a6a00;color:#fff;padding:6px 14px;border-radius:6px;
 font-weight:700;display:inline-block;margin:6px 0;}
-.incomplete-box{border:1px solid #b9770e;background:#fdf6e3;padding:8px 14px;
+.incomplete-box{border:1px solid #8a6a00;background:#fdf6e3;padding:8px 14px;
 margin:10px 0;border-radius:6px;}
 .incomplete-box ul{margin:6px 0 2px 0;}
 .finding{border-left:4px solid var(--accent,#4a6fa5);padding:8px 12px;margin:10px 0;
@@ -351,12 +356,12 @@ def _html(m: RunManifest, findings: list[Finding],
     return f"""<!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kanıtİzi Raporu — {e(m.run_id)}</title>
+<title>Kanıtİzi Denetim Raporu — {e(target_display)}</title>
 <style>{_HTML_CSS}</style></head><body>
 <h1>Kanıtİzi Denetim Raporu</h1>
 {f'<p>Hazırlayan: <b>{e(m.brand)}</b> (white-label)</p>' if getattr(m,'brand','') else ''}
 <p><code>{e(m.run_id)}</code> · araç v{e(m.tool_version)}</p>
-<div class="verdict-{e(m.verdict)}">KAPI KARARI: {e(m.verdict)}</div>
+<div class="verdict-{e(m.verdict)}">KAPI KARARI: {_V_ICON.get(m.verdict, '')} {e(m.verdict)} — {e(_V_DESC.get(m.verdict, 'denetim tamamlandı'))}</div>
 {incomplete_html}
 <table class="meta"><tbody>{rows_meta}</tbody></table>
 <h2>Yönetici özeti <small>(ajan modu: {e(agent_mode)} —
@@ -370,7 +375,7 @@ def _html(m: RunManifest, findings: list[Finding],
 {''.join(fblocks)}
 {_draft_html(m, e)}
 {_comp_html(m, e)}
-<h2>İddia seviyeleri (D18)</h2>
+<h2>İddia seviyeleri</h2>
 <p>Tüm check bulguları <b>Verified</b> (deterministik, tekrarlanabilir).
 Yönetici özeti {'<b>Observed</b>' if agent_mode=='llm' else 'şablon'}.
 Bu rapor <b>Accepted</b> iddiası içermez.</p>
@@ -386,11 +391,11 @@ def _draft_html(m: RunManifest, e) -> str:
         return ""
     by_prefix = ", ".join(f"{p}: {n}" for p, n in
                           sorted(d.get("by_prefix", {}).items()))
-    return (f"<h2>Kayıt taslağı <span class='badge P1'>T1 — insan onayı bekler</span></h2>"
+    return (f"<h2>Kayıt taslağı <span class='badge P1'>insan onayı bekler</span></h2>"
             f"<p>Dosya: <code>{e(str(d.get('path', 'registry-draft.yaml')))}</code> · "
             f"eksik gereksinim: <b>{d.get('missing_total', '?')}</b> ({e(by_prefix)})<br>"
             f"{e(str(d.get('approval', '')))} — araç hedef pakete hiçbir koşulda yazmaz; "
-            f"uygulama kayıtlı insan onayı (D19) ile elle yapılır.</p>"
+            f"uygulama kayıtlı bir insan onayı ile elle yapılır.</p>"
             + ("<p>Not: --draft-registry bu koşumda C5'i otomatik ekledi "
                "(kapanış hesabı için); taslak, raporun C5 bulgularıyla "
                "tutarlıdır.</p>" if d.get("c5_auto_added") else ""))

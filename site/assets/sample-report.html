@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kanıtİzi Raporu — 20261031T191617Z-c9d506</title>
+<title>Kanıtİzi Denetim Raporu — 29148-broken</title>
 <style>
 body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;padding:24px;
 color:var(--foreground,#1a1a2e);background:var(--card,#fafafa);}
@@ -20,6 +20,11 @@ font-weight:700;color:#fff;}
 font-weight:700;display:inline-block;margin:6px 0;}
 .verdict-OK{background:#1e8449;color:#fff;padding:6px 14px;border-radius:6px;
 font-weight:700;display:inline-block;margin:6px 0;}
+.verdict-INCOMPLETE{background:#8a6a00;color:#fff;padding:6px 14px;border-radius:6px;
+font-weight:700;display:inline-block;margin:6px 0;}
+.incomplete-box{border:1px solid #8a6a00;background:#fdf6e3;padding:8px 14px;
+margin:10px 0;border-radius:6px;}
+.incomplete-box ul{margin:6px 0 2px 0;}
 .finding{border-left:4px solid var(--accent,#4a6fa5);padding:8px 12px;margin:10px 0;
 background:var(--background,#fff);box-shadow:0 1px 2px rgba(0,0,0,.06);}
 .finding .ev{color:var(--muted-foreground,#666);font-size:.85rem;margin-top:4px;}
@@ -30,25 +35,26 @@ footer{margin-top:32px;color:var(--muted-foreground,#888);font-size:.8rem;}
 </style></head><body>
 <h1>Kanıtİzi Denetim Raporu</h1>
 <p>Hazırlayan: <b>Örnek Denetim Danışmanlığı</b> (white-label)</p>
-<p><code>20261031T191617Z-c9d506</code> · araç v4.0.0</p>
-<div class="verdict-HOLD">KAPI KARARI: HOLD</div>
-<table class="meta"><tbody><tr><td>Hedef</td><td>C:\Users\TAHA\kanitizi\eval\pkgs\29148-broken</td></tr><tr><td>Dosya sayısı</td><td>5</td></tr><tr><td>Başlangıç</td><td>2026-10-31T19:16:17+00:00</td></tr><tr><td>Süre (sn)</td><td>0.0</td></tr><tr><td>Salt-okunur kanıtı</td><td>✅ hedef değişmedi</td></tr><tr><td>Toplam bulgu</td><td>1</td></tr><tr><td>Profil(ler)</td><td><code>iso29148</code></td></tr></tbody></table>
+<p><code>20261103T071818Z-800064</code> · araç v4.0.0</p>
+<div class="verdict-HOLD">KAPI KARARI: ⛔ HOLD — geçmez</div>
+
+<table class="meta"><tbody><tr><td>Hedef</td><td>29148-broken</td></tr><tr><td>Dosya sayısı</td><td>5</td></tr><tr><td>Başlangıç</td><td>2026-11-03T07:18:18+00:00</td></tr><tr><td>Süre (sn)</td><td>0.0</td></tr><tr><td>Salt-okunur kanıtı</td><td>✅ hedef değişmedi</td></tr><tr><td>Toplam bulgu</td><td>1</td></tr><tr><td>Profil(ler)</td><td><code>iso29148</code></td></tr></tbody></table>
 <h2>Yönetici özeti <small>(ajan modu: disabled —
 şablon, deterministik)</small></h2>
-<blockquote>Pakette 5 dosya denetlendi; 1 bulgu üretildi (P0: 1, P1: 0, P2: 0, P3: 0). Genel kapı kararı: HOLD. P0/P1 sınıfı deterministik hatalar varsa paketin kendi validation-protocol&#x27;üne göre release HOLD durumundadır. (Şablon özeti — LLM katmanı bu koşumda devre dışı; bulguların tamamı deterministik ve Verified seviyesindedir.)</blockquote>
+<blockquote>Kapı kararı: HOLD.<br>Gerekçe: 1 P0 ve 0 P1 sınıfı deterministik bulgu release&#x27;i bloklar; paketin kendi onay protokolüne göre HOLD durumundadır.<br>Bulgu sayısı: 1 (P0: 1, P1: 0, P2: 0, P3: 0); pakette 5 dosya denetlendi.<br>Öncelikli bulgu: İzlenebilirlik kapanışı eksik — 1 UR maddesi registry&#x27;de girdisiz: UR-001<br>Kapsam: ? profili; C1–C7 yapısal izlenebilirlik denetimi (doküman içeriğinin anlamsal kalitesi ölçülmez).<br>(Şablon özeti — LLM katmanı bu koşumda devre dışı; bulguların tamamı deterministik ve Verified seviyesindedir.)</blockquote>
 <h2>Kontrol sonuçları</h2>
 <table><tr><th>Check</th><th>Ad</th><th>Durum</th><th>Bulgu</th><th>Süre</th></tr>
-<tr><td><b>C1</b></td><td>yaml_parse_contract</td><td class="ok">✅ geçti</td><td>0</td><td>0.0015 sn</td></tr><tr><td><b>C2</b></td><td>schema_validate</td><td class="ok">✅ geçti</td><td>0</td><td>0.0 sn</td></tr><tr><td><b>C3</b></td><td>xref_docs_closure</td><td class="ok">✅ geçti</td><td>0</td><td>0.0001 sn</td></tr><tr><td><b>C4</b></td><td>link_check</td><td class="ok">✅ geçti</td><td>0</td><td>0.0002 sn</td></tr><tr><td><b>C5</b></td><td>traceability_closure</td><td class="fail">❌ bulgu</td><td>1</td><td>0.0014 sn</td></tr><tr><td><b>C6</b></td><td>id_uniqueness</td><td class="ok">✅ geçti</td><td>0</td><td>0.0001 sn</td></tr><tr><td><b>C7</b></td><td>header_meta</td><td class="ok">✅ geçti</td><td>0</td><td>0.0 sn</td></tr></table>
-<p style="font-size:.85rem;color:var(--muted-foreground,#666)">Durum gösterimi: ✅ geçti (bulgu yok) · ⚠️ uyarı (yalnız uyarı/bilgi bulgusu) · ❌ bulgu (en az bir hata bulgusu) · 💥 kontrol hatası (check çöktü, koşum sürdü) · ⏭️ atlandı (bu koşumda seçilmedi). Kapı kararı: HOLD = P0/P1 bulgu var; OK = yok.</p>
+<tr><td><b>C1</b></td><td>yaml_parse_contract</td><td class="ok">✅ geçti</td><td>0</td><td>0.0015 sn</td></tr><tr><td><b>C2</b></td><td>schema_validate</td><td class="ok">✅ geçti</td><td>0</td><td>0.0 sn</td></tr><tr><td><b>C3</b></td><td>xref_docs_closure</td><td class="ok">✅ geçti</td><td>0</td><td>0.0002 sn</td></tr><tr><td><b>C4</b></td><td>link_check</td><td class="ok">✅ geçti</td><td>0</td><td>0.0003 sn</td></tr><tr><td><b>C5</b></td><td>traceability_closure</td><td class="fail">❌ bulgu</td><td>1</td><td>0.0015 sn</td></tr><tr><td><b>C6</b></td><td>id_uniqueness</td><td class="ok">✅ geçti</td><td>0</td><td>0.0001 sn</td></tr><tr><td><b>C7</b></td><td>header_meta</td><td class="ok">✅ geçti</td><td>0</td><td>0.0 sn</td></tr></table>
+<p style="font-size:.85rem;color:var(--muted-foreground,#666)">Durum gösterimi: ✅ geçti (bulgu yok) · ⚠️ uyarı (yalnız uyarı/bilgi bulgusu) · ❌ bulgu (en az bir hata bulgusu) · 💥 kontrol hatası (check çöktü, koşum sürdü) · ⏭️ atlandı (bu koşumda seçilmedi). Kapı kararı: HOLD = P0/P1 bulgu var; INCOMPLETE = denetim kapsam koşulları sağlanmadan tamamlanamadı; OK = yok.</p>
 <h2>Denetim kapsamı ve sınırlar</h2><table><tr><th>Profil</th><th>Standart künyesi</th><th>Kimlik kalıpları</th><th>Zorunlu iz alanları</th></tr><tr><td><code>iso29148</code></td><td>ISO/IEC/IEEE 29148:2 (2018)</td><td>REQ, UR, BR, FR, NFR, SR, SRS, SYRS</td><td>design, tests, evidence</td></tr></table><blockquote>Bu koşum <b>yapısal izlenebilirlik denetimidir</b>; seçilen standartların tamamına uygunluk değerlendirmesi değildir. Profiller standart metnini içermez; sektörün ortak gereksinim kimlik kalıpları ve iz alan beklentileriyle çalışır. Bulgular deterministik kurallarla (<b>Verified</b>) üretilmiştir.</blockquote>
 <h2><span class='badge P0'>P0 — release blocker</span> — 1 bulgu</h2><div class='finding'><b>[C5 · error · Verified]</b> <code>traceability-registry.yaml:2</code> İzlenebilirlik kapanışı eksik — 1 UR maddesi registry&#x27;de girdisiz: UR-001<div class='ev'>Kanıt: registry status: &#x27;kalan gereksinimler release blocker&#x27;; tanımlı 2 UR, kapsanan 1</div><div class='ev'>Öneri: Her eksik gereksinim için design/contract/tests/evals/evidence bağlantılı girdi ekle.</div><div class='ev prof'>İlişkili profil: <b>iso29148</b></div></div>
 
 
-<h2>İddia seviyeleri (D18)</h2>
+<h2>İddia seviyeleri</h2>
 <p>Tüm check bulguları <b>Verified</b> (deterministik, tekrarlanabilir).
 Yönetici özeti şablon.
 Bu rapor <b>Accepted</b> iddiası içermez.</p>
-<h2>Bilinen sınırlamalar</h2><ul><li>v1 yalnızca yapısal/deterministik kuralları denetler; doküman içeriğinin anlamsal kalitesi ölçülmez.</li><li>Aynı sayfa çapaları (#anchor) ve dış (http/https) linkler kapsam dışıdır.</li><li>docx/xlsx bulgularındaki satır numaraları paragraf/satır indeksidir (dosya biçimi gerçek satır numarası taşımaz).</li><li>validation-protocol&#x27;in bütçe aritmetiği, izin eşleme ve durum-değişmezi kontrolleri v2 kapsamıdır.</li><li>Yönetici özeti LLM ile üretildiyse Observed seviyesindedir; bulgu kümesi bundan etkilenmez.</li><li>LLM özeti etkinse bulgu metinleri (dosya adları ve kanıt satırları dahil) yapılandırılmış biçimde LLM sağlayıcısına gönderilir; hassas paketlerde --no-llm kullanın.</li><li>Doğruluk metrikleri (precision/recall/F1) tools/evaluate.py değerlendirme altyapısı ile ayrıca ölçülür.</li><li>Rapor dili Türkçedir.</li></ul>
+<h2>Bilinen sınırlamalar</h2><ul><li>Denetim yapısal ve deterministiktir; doküman içeriğinin anlamsal (semantik) kalitesi ölçülmez.</li><li>Aynı sayfa içi çapalar (#anchor) ve dış (http/https) bağlantılar kapsam dışıdır.</li><li>Word/Excel bulgularındaki satır numaraları paragraf/satır indeksidir; dosya biçimi gerçek satır numarası taşımaz.</li><li>Yönetici özeti LLM ile üretildiyse Observed seviyesindedir; bulgu kümesi bundan etkilenmez.</li><li>LLM özeti etkinse bulgu metinleri (dosya adları ve kanıt satırları dahil) yapılandırılmış biçimde LLM sağlayıcısına gönderilir; hassas paketlerde --no-llm kullanın.</li><li>Rapor dili Türkçedir.</li></ul>
 <footer>Kanıt dosyaları: findings.jsonl · run_manifest.json ·
 hedef hash öncesi/sonrası manifest içinde.</footer>
 </body></html>

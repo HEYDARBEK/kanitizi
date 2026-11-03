@@ -64,10 +64,14 @@ def _llm_config() -> dict | None:
 _SYSTEM_PROMPT = (
     "Sen bir izlenebilirlik ve dokümantasyon kalitesi denetçisisin. "
     "Sana verilen deterministik denetim bulgularından Türkçe, kısa "
-    "(en fazla 200 kelime) bir yönetici özeti yaz. Kurallar: (1) yalnızca "
-    "verilen bulgulardan konuş, yeni iddia uydurma; (2) sayıları aynen kullan; "
-    "(3) deterministik bulgular 'Verified', kendi yorumların 'Observed' "
-    "seviyesindedir — bunu metinde belirt; (4) kapanış eylemi öner."
+    "(en fazla 200 kelime) bir yönetici özeti yaz. Yapı şu beş madde "
+    "olsun: (1) Kapı kararı; (2) Gerekçe — bir-iki cümle; (3) Bulgu "
+    "sayısı ve öncelik dağılımı; (4) Öncelikli bulgu — varsa tek "
+    "cümleyle; (5) Kapsam — hangi profil, yapısal denetim olduğu ve "
+    "anlamsal kalite ölçülmediği. Kurallar: yalnızca verilen "
+    "bulgulardan konuş, yeni iddia uydurma; sayıları aynen kullan; "
+    "deterministik bulgular 'Verified', kendi yorumların 'Observed' "
+    "seviyesindedir — bunu metinde belirt; kapanış eylemi öner."
 )
 
 
@@ -123,20 +127,40 @@ def _template_summary(findings: list[Finding], meta: dict) -> str:
     p2 = sum(1 for f in findings if f.priority == "P2")
     p3 = sum(1 for f in findings if f.priority == "P3")
     verdict = meta.get("verdict", "?")
+    # 1) karar 2) kısa gerekçe
+    if verdict == "HOLD":
+        gerekce = (f"{p0} P0 ve {p1} P1 sınıfı deterministik bulgu "
+                   "release'i bloklar; paketin kendi onay protokolüne "
+                   "göre HOLD durumundadır.")
+    elif verdict == "INCOMPLETE":
+        reasons = meta.get("incomplete_reasons") or []
+        ilk = reasons[0]["message"] if reasons \
+            else "kapsam koşulları sağlanmadan tamamlandı"
+        gerekce = ("denetim " + ilk
+                   + " Bu koşum uygunluk kanıtı olarak kullanılamaz.")
+    else:
+        gerekce = ("kritik (P0/P1) bulgu bulunmadı; kalan bulgular "
+                   "uyarı düzeyindedir.")
+    # 3) bulgu sayısı 4) öncelikli bulgu
+    oncelikli = None
+    for prio in ("P0", "P1"):
+        oncelikli = next((f for f in findings if f.priority == prio), None)
+        if oncelikli:
+            break
+    oncelikli_satir = (f"Öncelikli bulgu: {oncelikli.message[:140]}"
+                       if oncelikli else "Öncelikli bulgu yok.")
+    # 5) kapsam
+    kapsam = (f"Kapsam: {meta.get('preset', '?')} profili; C1–C7 yapısal "
+              "izlenebilirlik denetimi (doküman içeriğinin anlamsal "
+              "kalitesi ölçülmez).")
     return (
-        f"Pakette {meta.get('target_file_count', '?')} dosya denetlendi; "
-        f"{len(findings)} bulgu üretildi (P0: {p0}, P1: {p1}, P2: {p2}, P3: {p3}). "
-        f"Genel kapı kararı: {verdict}. "
-        + ("P0/P1 sınıfı deterministik hatalar varsa paketin kendi "
-           "validation-protocol'üne göre release HOLD durumundadır. "
-           if verdict == "HOLD" else
-           (f"Denetim {len(meta.get('incomplete_reasons') or [])} "
-            "gerekçeyle INCOMPLETE: kapsam koşulları sağlanmadan "
-            "tamamlandı (profil uygulanabilirliği, eksik iz kolonu "
-            "veya teknik hata). Bu koşum uygunluk kanıtı olarak "
-            "kullanılamaz. "
-            if verdict == "INCOMPLETE" else
-            "Kritik deterministik hata bulunmadı; kalan bulgular uyarı düzeyinde. "))
-        + "(Şablon özeti — LLM katmanı bu koşumda devre dışı; bulguların tamamı "
-          "deterministik ve Verified seviyesindedir.)"
+        f"Kapı kararı: {verdict}.\n"
+        f"Gerekçe: {gerekce}\n"
+        f"Bulgu sayısı: {len(findings)} (P0: {p0}, P1: {p1}, P2: {p2}, "
+        f"P3: {p3}); pakette {meta.get('target_file_count', '?')} dosya "
+        "denetlendi.\n"
+        f"{oncelikli_satir}\n"
+        f"{kapsam}\n"
+        "(Şablon özeti — LLM katmanı bu koşumda devre dışı; bulguların "
+        "tamamı deterministik ve Verified seviyesindedir.)"
     )

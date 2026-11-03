@@ -11,7 +11,11 @@ from . import auditlog
 e = html.escape
 
 _VERDICT_BADGE = {"HOLD": "badge-hold", "OK": "badge-ok",
-                  "INCOMPLETE": "badge-P2"}
+                  "INCOMPLETE": "badge-incomplete"}
+# karar durumları yalnız renkle değil ikon ve metinle de ayırt edilir
+_VERDICT_ICON = {"HOLD": "⛔", "OK": "✓", "INCOMPLETE": "⚠"}
+_VERDICT_DESC = {"HOLD": "geçmez", "OK": "geçti",
+                 "INCOMPLETE": "değerlendirilemedi"}
 _STATUS_BADGE = {"queued": "badge-muted", "running": "badge-run",
                  "done": "badge-ok", "error": "badge-hold"}
 
@@ -47,7 +51,10 @@ def page(title: str, body: str, user: dict | None = None,
     </form>
   </div>
 </nav>"""
-    flash_html = (f'<div class="flash flash-{e(flash_kind)}">{e(flash)}</div>'
+    flash_html = (f'<div class="flash flash-{e(flash_kind)}"'
+                  + (' role="alert"' if flash_kind == "error"
+                     else ' aria-live="polite"')
+                  + f'>{e(flash)}</div>'
                   if flash else "")
     return f"""<!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
@@ -407,8 +414,13 @@ def run_page(user: dict, run: dict) -> bytes:
 </div>""", user=user)
     # done
     verdict = run.get("verdict") or ""
-    vb = (f'<span class="badge {_VERDICT_BADGE.get(verdict, "badge-muted")}">'
-          f'KAPI KARARI: {e(verdict)}</span>')
+    vb = ""
+    if verdict:
+        icon = _VERDICT_ICON.get(verdict, "")
+        desc = _VERDICT_DESC.get(verdict, "")
+        vb = (f'<span class="badge {_VERDICT_BADGE.get(verdict, "badge-muted")}">'
+              f'KAPI KARARI: {icon} {e(verdict)}'
+              + (f' — {e(desc)}' if desc else "") + '</span>')
     # v4.4 — INCOMPLETE gerekçeleri (app.py manifest'ten ekler)
     inc_html = ""
     reasons = run.get("incomplete_reasons") or []
