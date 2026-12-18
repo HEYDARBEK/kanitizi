@@ -8,8 +8,10 @@ output
 tests
 eval
 validation_scenarios
-demo
-site
+demo/*
+!demo/customer-package
+site/*
+!site/assets
 docs
 *.tmp
 *.bak
