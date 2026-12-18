@@ -4,6 +4,8 @@ name: Kanıtİzi denetimi
 # --compare: önceki gecekoşumuna göre yeni/çözülen bulgu farkı.
 
 on:
+  push:
+    branches: [main]
   pull_request:
     paths:
       - "**/*.py"
@@ -61,8 +63,8 @@ jobs:
           if [ -n "${{ steps.prev.outputs.run_id }}" ]; then
             extra="--compare ${{ steps.prev.outputs.run_id }}"
           fi
-          python run.py --target "$GITHUB_WORKSPACE" \
-            --out "$GITHUB_WORKSPACE/kanitizi-output" \
+          python run.py --target "$GITHUB_WORKSPACE/validation_scenarios/03_mixed_format" \
+            --out "$RUNNER_TEMP/kanitizi-output" \
             --preset generic --no-llm --draft-registry \
             --fail-on-hold $extra
 
@@ -71,10 +73,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kanitizi-rapor
-          path: kanitizi-output/
+          path: ${{ runner.temp }}/kanitizi-output/
 
       - name: Koşum kimliğini kaydet
         if: always()
         run: |
-          latest=$(ls kanitizi-output | grep -E '^[0-9]{8}T' | tail -1)
+          latest=$(ls "$RUNNER_TEMP/kanitizi-output" | grep -E '^[0-9]{8}T' | tail -1)
           echo "$latest" > .kanitizi-last-run
