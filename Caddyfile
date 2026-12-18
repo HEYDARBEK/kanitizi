@@ -1,0 +1,23 @@
+# Kanıtİzi — Otomatik HTTPS Ters Vekil (Caddy)
+# Kullanım: KANITIZI_DOMAIN ortam değişkenini kendi alan adınızla değiştirin.
+# Caddy, Let's Encrypt TLS sertifikasını ücretsiz ve otomatik yeniler.
+
+{$KANITIZI_DOMAIN:localhost} {
+    encode gzip zstd
+
+    request_body {
+        max_size 150MB
+    }
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "same-origin"
+        -Server
+    }
+
+    reverse_proxy kanitizi:8780 {
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}

@@ -40,20 +40,42 @@ def _size_guard(path) -> None:
 
 
 def _xml_guard(xml_bytes: bytes) -> None:
-    """DTD/varlık tanımı reddi — XML bombası (billion laughs) koruması."""
+    """DTD/varlık tanımı reddi — XML bombası (billion laughs) koruması.
+
+    UTF-8/ASCII yanında UTF-16 LE/BE kodlu XML başlıklarını da tarar.
+    """
     head = xml_bytes[:262144]
     if b"<!DOCTYPE" in head or b"<!ENTITY" in head:
         raise OfficeParseError(
             "DTD/varlık tanımı içeren XML reddedildi (güvenlik)")
+    # UTF-16 (null baytlı) kaçış koruması
+    if b"\x00" in head[:64]:
+        ascii_folded = head.replace(b"\x00", b"").upper()
+        if b"<!DOCTYPE" in ascii_folded or b"<!ENTITY" in ascii_folded:
+            raise OfficeParseError(
+                "DTD/varlık tanımı içeren XML reddedildi (güvenlik)")
 
 
 def _read_member(zf: zipfile.ZipFile, name: str) -> bytes:
+    """Akış sınırlı okuma: sahte file_size beyanlı zip bombasına karşı."""
     info = zf.getinfo(name)
     if info.file_size > _MAX_MEMBER_BYTES:
         raise OfficeParseError(
             f"zip üyesi çok büyük: {name} "
             f"({info.file_size / 1e6:.0f} MB > 200 MB sınırı)")
-    return zf.read(name)
+    chunks: list[bytes] = []
+    total = 0
+    with zf.open(info, "r") as fh:
+        while True:
+            chunk = fh.read(65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > _MAX_MEMBER_BYTES:
+                raise OfficeParseError(
+                    f"zip üyesi açılmış boyut sınırını aşıyor: {name}")
+            chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _xml_member(zf: zipfile.ZipFile, name: str):
@@ -158,26 +180,7 @@ def _col_index(letters: str) -> int:
     return n - 1
 
 
-def extract_xlsx_rows(path) -> list[list[str]]:
-    """İlk sayfayı hücre matrisine döker (satır → hücre değerleri).
-
-    Sütun konumu hücrenin 'r' referansından (ör. 'C7') çözülür; seyrek
-    satırlarda (boş hücre dosyaya yazılmamışsa) kayma olmaz.
-    """
-    _size_guard(path)
-    try:
-        with zipfile.ZipFile(path) as zf:
-            sheets = _xlsx_sheets(zf)
-            if not sheets:
-                raise OfficeParseError("xlsx içinde sayfa bulunamadı")
-            shared = _xlsx_shared(zf)
-            _, part = sheets[0]
-            if part not in zf.namelist():
-                raise OfficeParseError(f"sayfa parçası yok: {part}")
-            sheet = _xml_member(zf, part)
-    except (zipfile.BadZipFile, KeyError, OfficeParseError) as exc:
-        raise OfficeParseError(f"xlsx okunamadı: {exc}") from exc
-
+def _parse_sheet_rows(sheet, shared: list[str]) -> list[list[str]]:
     rows: list[list[str]] = []
     for row in sheet.iter():
         if _local(row.tag) != "row":
@@ -211,9 +214,49 @@ def extract_xlsx_rows(path) -> list[list[str]]:
     return rows
 
 
+def extract_xlsx_rows(path) -> list[list[str]]:
+    """İlk sayfayı hücre matrisine döker (satır → hücre değerleri).
+
+    Sütun konumu hücrenin 'r' referansından (ör. 'C7') çözülür; seyrek
+    satırlarda (boş hücre dosyaya yazılmamışsa) kayma olmaz.
+    """
+    _size_guard(path)
+    try:
+        with zipfile.ZipFile(path) as zf:
+            sheets = _xlsx_sheets(zf)
+            if not sheets:
+                raise OfficeParseError("xlsx içinde sayfa bulunamadı")
+            shared = _xlsx_shared(zf)
+            _, part = sheets[0]
+            if part not in zf.namelist():
+                raise OfficeParseError(f"sayfa parçası yok: {part}")
+            sheet = _xml_member(zf, part)
+    except (zipfile.BadZipFile, KeyError, OfficeParseError) as exc:
+        raise OfficeParseError(f"xlsx okunamadı: {exc}") from exc
+
+    return _parse_sheet_rows(sheet, shared)
+
+
 def extract_xlsx_text(path) -> list[str]:
-    return [" | ".join(c for c in row if c) for row in extract_xlsx_rows(path)
-            if any(c for c in row)]
+    """Tüm çalışma sayfalarındaki metin satırlarını döker."""
+    _size_guard(path)
+    try:
+        with zipfile.ZipFile(path) as zf:
+            sheets = _xlsx_sheets(zf)
+            if not sheets:
+                raise OfficeParseError("xlsx içinde sayfa bulunamadı")
+            shared = _xlsx_shared(zf)
+            lines: list[str] = []
+            for _sname, part in sheets:
+                if part not in zf.namelist():
+                    continue
+                sheet = _xml_member(zf, part)
+                for row in _parse_sheet_rows(sheet, shared):
+                    if any(c for c in row):
+                        lines.append(" | ".join(c for c in row if c))
+            return lines
+    except (zipfile.BadZipFile, KeyError, OfficeParseError) as exc:
+        raise OfficeParseError(f"xlsx okunamadı: {exc}") from exc
 
 
 # ---------------------------------------------------------------- csv

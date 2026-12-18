@@ -2,7 +2,9 @@ name: do178c
 description: >-
   DO-178C havacılık yazılımı — gereksinim, tasarım, kod ve doğrulama
   arasında izlenebilirlik (§5.1/a kapanış amacı).
-requirement_prefixes: [REQ, FR, DER, SYS]
+# DO-178C paketlerinde gereksinimler sıkça SRS-xxx olarak da kimliklenir.
+# REQ/FR/DER/SYS biçimleri geriye dönük korunur.
+requirement_prefixes: [REQ, FR, DER, SYS, SRS]
 warning_prefixes: []
 required_link_fields: [design, tests, evidence, verification]
 support_level: full

@@ -9,6 +9,7 @@ zorunlu alan ve fazladan alan RED edilmeli.
 from __future__ import annotations
 
 import json
+import re
 
 from .._deps import MISSING_JSONSCHEMA_MSG, jsonschema
 from ..models import Finding
@@ -17,24 +18,66 @@ CHECK_ID = "C2"
 CHECK_NAME = "schema_validate"
 
 
+def _sample_string(key: str, spec: dict) -> str:
+    """String alanları için pattern ve minLength kısıtlarına uyan örnek üretir."""
+    pattern = spec.get("pattern", "")
+    min_len = int(spec.get("minLength", 0) or 0)
+    if pattern:
+        hex_match = re.fullmatch(r"\^?\[a-f0-9\]\{(\d+)\}\$?", pattern, re.IGNORECASE)
+        if hex_match:
+            return "a" * int(hex_match.group(1))
+        prefix_match = re.match(r"^\^([A-Za-z0-9._:-]+)\[", pattern)
+        if prefix_match:
+            val = prefix_match.group(1) + "001"
+            return val.ljust(min_len, "a") if len(val) < min_len else val
+    val = "sample-" + key
+    if len(val) < min_len:
+        val = val + ("-" + "a" * (min_len - len(val)))[: min_len - len(val)]
+    return val
+
+
+def _sample_value(key: str, spec: dict):
+    """Tek bir özellik tanımından şemaya uygun örnek değer üretir."""
+    if "const" in spec:
+        return spec["const"]
+    if spec.get("enum"):
+        return spec["enum"][0]
+    if "default" in spec:
+        return spec["default"]
+
+    t = spec.get("type", "string")
+    if isinstance(t, list):
+        t = next((x for x in t if x != "null"), "string")
+
+    if t == "object":
+        sub = _sample_envelope(spec)
+        return sub or {"_": "x"}
+    if t == "boolean":
+        return False
+    if t == "integer":
+        lo = spec.get("minimum", 0)
+        hi = spec.get("maximum")
+        val = max(int(lo), 1) if (hi is None or hi >= 1) else int(lo)
+        return min(val, int(hi)) if hi is not None else val
+    if t == "number":
+        lo = float(spec.get("minimum", 0))
+        hi = spec.get("maximum")
+        val = max(lo, 0.5) if (hi is None or float(hi) >= 0.5) else lo
+        return min(val, float(hi)) if hi is not None else val
+    if t == "array":
+        min_items = int(spec.get("minItems", 0) or 0)
+        item_spec = spec.get("items") if isinstance(spec.get("items"), dict) else {"type": "string"}
+        return [_sample_value(f"{key}_{i}", item_spec) for i in range(min_items)]
+    return _sample_string(key, spec)
+
+
 def _sample_envelope(schema: dict) -> dict:
     """Şemanın required/properties bilgilerinden geçerli bir örnek üretir."""
     props = schema.get("properties", {})
     sample: dict = {}
     for key in schema.get("required", []):
         spec = props.get(key, {})
-        t = spec.get("type", "string")
-        if t == "object":
-            sub = _sample_envelope(spec)
-            sample[key] = sub or {"_": "x"}
-        elif t == "integer":
-            sample[key] = max(spec.get("minimum", 0), 1)
-        elif t == "number":
-            sample[key] = max(spec.get("minimum", 0), 0.5)
-        elif t == "array":
-            sample[key] = []
-        else:
-            sample[key] = "sample-" + key
+        sample[key] = _sample_value(key, spec)
     return sample
 
 

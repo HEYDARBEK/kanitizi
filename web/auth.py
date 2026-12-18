@@ -20,6 +20,7 @@ import re
 import secrets
 import time
 
+from . import plans
 from .db import Database, new_id, utcnow
 
 PBKDF2_ITERATIONS = 600_000
@@ -80,7 +81,8 @@ def register(db: Database, org_name: str, email: str, password: str,
     db.execute(
         "INSERT INTO organizations(id, name, brand, plan, created_at) "
         "VALUES(?,?,?,?,?)",
-        (org_id, org_name, (brand or "").strip()[:80], "pilot", utcnow()))
+        (org_id, org_name, (brand or "").strip()[:80],
+         plans.default_plan_code(), utcnow()))
     user_id = new_id()
     db.execute(
         "INSERT INTO users(id, org_id, email, password_hash, role, "
@@ -159,8 +161,8 @@ def create_invitation(db: Database, org_id: str, email: str, role: str,
     """Davet üretir; davet URL'inde taşınacak token'ı döndürür.
 
     Token DB'de yalnız özetiyle tutulur (oturum belirteçleri gibi).
-    E-posta GÖNDERİLMEZ — bağlantıyı kuruluş sahibi/operatör iletişim
-    kanalıyla iletir (pilot süreci; SMTP entegrasyonu yol haritasında).
+    Token üretir; teslimat web katmanında opsiyonel SMTP ile yapılır.
+    SMTP yoksa bağlantı kuruluş sahibi/operatör iletişim kanalıyla iletilir.
     """
     email = (email or "").strip().lower()
     if not _EMAIL_RE.match(email):
@@ -230,10 +232,10 @@ def org_invitations(db: Database, org_id: str) -> list[dict]:
 def create_password_reset(db: Database, user_id: str) -> str:
     """Tek kullanımlık sıfırlama token'ı üretir (30 dk ömür).
 
-    Güvenlik modeli: e-posta gönderimi olmadığından bağlantı yalnızca
-    üreten tarafa (owner arayüzü / operatör CLI) gösterilir ve iletişim
-    kanalıyla kullanıcıya iletilir. 'Parolamı unuttum' sayfası token
-    ÜRETMEZ (herkes adına üretilebilir olmasın diye).
+    Güvenlik modeli: SMTP yoksa bağlantı yalnızca üreten tarafa (owner
+    arayüzü / operatör CLI) gösterilir ve güvenli iletişim kanalıyla iletilir.
+    'Parolamı unuttum' sayfası token ÜRETMEZ (herkes adına üretilebilir
+    olmasın diye).
     """
     token = secrets.token_urlsafe(24)
     db.execute(

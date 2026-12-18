@@ -6,12 +6,19 @@ name: Kanıtİzi denetimi
 on:
   pull_request:
     paths:
+      - "**/*.py"
       - "**/*.md"
       - "**/*.yaml"
       - "**/*.csv"
       - "**/*.docx"
       - "**/*.xlsx"
       - "**/*.reqif"
+      - "Dockerfile"
+      - "docker-compose*.yml"
+      - "requirements*.txt"
+      - "pyproject.toml"
+      - ".dockerignore"
+      - ".github/workflows/audit.yml"
   workflow_dispatch:
 
 jobs:
@@ -25,15 +32,22 @@ jobs:
 
       - name: Kanıtİzi kurulumu (minimal bağımlılık)
         run: |
-          git clone --depth 1 https://github.com/<org>/kanitizi /tmp/kanitizi
-          pip install -r /tmp/kanitizi/requirements.txt
-          # ya da: pip install kanitizi (yayımlandığında)
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
 
       - name: Doğruluk değerlendirmesi (ground truth P/R/F1)
         run: |
-          cd /tmp/kanitizi
           python tools/evaluate.py --min-f1 1.0 || {
             echo "F1 eşiğin altında — bulgu seti geriledi"; exit 1; }
+
+      - name: Testleri çalıştır
+        run: python -m pytest -q
+
+      - name: Release gate
+        run: python tools/release_check.py
+
+      - name: Pilot container build
+        run: docker build --tag kanitizi:${{ github.sha }} .
 
       - name: Önceki koşum kimliğini al (varsa)
         id: prev
@@ -43,7 +57,6 @@ jobs:
 
       - name: Denetimi çalıştır
         run: |
-          cd /tmp/kanitizi
           extra=""
           if [ -n "${{ steps.prev.outputs.run_id }}" ]; then
             extra="--compare ${{ steps.prev.outputs.run_id }}"

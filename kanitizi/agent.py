@@ -136,8 +136,8 @@ def _template_summary(findings: list[Finding], meta: dict) -> str:
         reasons = meta.get("incomplete_reasons") or []
         ilk = reasons[0]["message"] if reasons \
             else "kapsam koşulları sağlanmadan tamamlandı"
-        gerekce = ("denetim " + ilk
-                   + " Bu koşum uygunluk kanıtı olarak kullanılamaz.")
+        gerekce = (ilk.rstrip(".") + "."
+                   " Bu koşum uygunluk kanıtı olarak kullanılamaz.")
     else:
         gerekce = ("kritik (P0/P1) bulgu bulunmadı; kalan bulgular "
                    "uyarı düzeyindedir.")
@@ -161,6 +161,6 @@ def _template_summary(findings: list[Finding], meta: dict) -> str:
         "denetlendi.\n"
         f"{oncelikli_satir}\n"
         f"{kapsam}\n"
-        "(Şablon özeti — LLM katmanı bu koşumda devre dışı; bulguların "
-        "tamamı deterministik ve Verified seviyesindedir.)"
+        "(Bulguların tamamı deterministik denetimden üretilmiştir — "
+        "Verified seviyesi.)"
     )

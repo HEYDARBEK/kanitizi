@@ -1,5 +1,30 @@
 # Kanıtİzi Değişim Günlüğü
 
+## 4.4.4 (2026-11-04) — Pilot doğrulama ve sürüm tutarlılığı
+
+- Canlı pilot sonrası health/readiness smoke-check aracı eklendi.
+- CI tetikleme kapsamı ve release gate doğrulamaları güçlendirildi.
+- Docker veri kökü ve readiness healthcheck davranışı doğrulandı.
+
+## 4.4.3 (2026-11-04) — Pilot teslimatı ve iletişim sertleştirmesi
+
+- Pilot Docker/Compose dağıtımı, non-root/read-only container ve healthcheck
+  ile paketlendi; CI container build kapısı eklendi.
+- Opsiyonel SMTP ile davet ve parola sıfırlama teslimi eklendi; SMTP yoksa
+  güvenli ekran fallback’i korunuyor.
+- Veri koruma sözleşmesi ve release gate kapsamı genişletildi.
+
+## 4.4.2 (2026-11-04) — Ürünleştirme ve doğrulanabilirlik sertleştirmesi
+
+- Paket sürümü README, `pyproject.toml` ve ürün hazırlık sözleşmesinde
+  4.4.2 olarak eşitlendi.
+- Windows CP1254/CP850 konsollarında değerlendirme aracının Unicode çıktı
+  nedeniyle çökmesi giderildi; CI çıktısı ASCII uyumlu hale getirildi.
+- CI workflow artık sahte repository placeholder'ı kullanmadan mevcut
+  checkout üzerinden bağımlılık, pytest, ground-truth ve audit adımlarını
+  çalıştırıyor.
+- Ürün hazırlık sözleşmesi ve güvenlik politikası eklendi.
+
 ## 4.4.1 (2026-11-03) — Pilot öncesi UI düzeltmeleri
 
 **Mobil (≤860px):** nav `flex-wrap` ile satırlara bölünür (390px'te yatay

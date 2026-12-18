@@ -186,6 +186,14 @@ class SecurityE2ETests(unittest.TestCase):
         with op.open(self._url("/projects"), timeout=10) as r:
             self.assertEqual(r.headers.get("Cache-Control"), "no-store")
 
+    def test_browser_security_headers_on_html(self):
+        with self._opener().open(self._url("/login"), timeout=10) as r:
+            csp = r.headers.get("Content-Security-Policy", "")
+            self.assertIn("object-src 'none'", csp)
+            self.assertIn("form-action 'self'", csp)
+            self.assertEqual(r.headers.get("X-Frame-Options"), "SAMEORIGIN")
+            self.assertIn("camera=()", r.headers.get("Permissions-Policy", ""))
+
     # ------------------------------------------------ 8. kayıt limiti
     def test_register_rate_limited(self):
         for i in range(6):   # 5 başarısız deneme = kilit (login limitiyle eş)

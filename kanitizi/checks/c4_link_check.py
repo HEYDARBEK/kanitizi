@@ -52,7 +52,23 @@ def run(ctx) -> list[Finding]:
                     continue
                 resolved = os.path.normpath(
                     os.path.join(base_dir, clean_target))
-                if not os.path.exists(resolved):
+                # Güvenlik (path traversal koruması): hedef mutlaka paket
+                # kökü (ctx.root) içinde kalmalıdır; dış dosya varlığı yoklanamaz.
+                root_real = os.path.realpath(str(ctx.root))
+                resolved_real = os.path.realpath(resolved)
+                try:
+                    in_root = os.path.commonpath([root_real, resolved_real]) == root_real
+                except ValueError:
+                    in_root = False
+                if not in_root:
+                    findings.append(Finding(
+                        CHECK_ID, CHECK_NAME, "error",
+                        f"Paket dışına çıkan link reddedildi: {rel}:{lineno} → '{target}'",
+                        file=rel, line=lineno,
+                        evidence=clean.strip()[:200],
+                        remedy="Link yalnızca paket klasörü içindeki bir dosyayı göstermelidir."))
+                    continue
+                if not os.path.exists(resolved_real):
                     findings.append(Finding(
                         CHECK_ID, CHECK_NAME, "error",
                         f"Kırık yerel link: {rel}:{lineno} → '{target}'",

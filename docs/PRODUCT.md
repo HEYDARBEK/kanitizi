@@ -41,7 +41,7 @@ eşiklerinde izlenebilirliği çoğunlukla **elle** doğrular:
 2. **Kalite kapısı (release gate):** P0 bulgu varsa kapı kararı HOLD.
    `--fail-on-hold` ile CI'da koşar. Release notlarında "hangi
    gereksinimler kapanmadı" listesi kanıtla durur.
-3. **Standart profilleri:** 9 tam destekli profil (ISO 26262,
+3. **Standart profilleri:** 9 uygulanmış izlenebilirlik profili (ISO 26262,
    IEC 62304, DO-178C, ISO/IEC/IEEE 29148, ISO 14971, ISO/SAE 21434,
    IEC 61508, ISO/IEC/IEEE 29119 + generic). Tek denetimde birden çok
    standart birlikte seçilebilir.

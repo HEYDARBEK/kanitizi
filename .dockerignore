@@ -1,0 +1,15 @@
+.git
+.github
+.pytest_cache
+__pycache__
+*.pyc
+data
+output
+tests
+eval
+validation_scenarios
+demo
+site
+docs
+*.tmp
+*.bak

@@ -542,7 +542,11 @@ class MultiProfileWebE2E(_WebBase):
         html = page.decode("utf-8")
         self.assertIn("INCOMPLETE", html)
         self.assertIn("Değerlendirilemedi", html)
-        self.assertIn("profile_not_applicable", html)
+        # v4.4.2 — müşteri yüzeyinde Türkçe başlık + sonraki adım;
+        # ham kod yalnız manifest/JSON'da kalır
+        self.assertIn("Profil uyuşmazlığı", html)
+        self.assertIn("Sonraki adım", html)
+        self.assertNotIn("[profile_not_applicable]", html)
 
     def test_multi_preset_form_renders(self):
         """Proje sayfasında çoklu select ve tüm profiller listelenir."""
@@ -579,6 +583,10 @@ class MultiProfileWebE2E(_WebBase):
         # 32 profil satırı + kapsam sütunu + doğrulanmış kaynaklar
         self.assertEqual(html.count("<tr>"), 32 + 1)  # + başlık satırı
         self.assertIn("Denetim kapsamı", html)
+        self.assertIn("C1–C7 neyi kontrol eder?", html)
+        self.assertIn("Profil ayrıntıları", html)
+        self.assertIn("Başlamak için gerekenler", html)
+        self.assertIn("C5", html)
         self.assertIn("webstore.iec.ch", html)   # 62304 kaynağı
         self.assertIn("iso.org/standard/72089.html", html)  # 29148
         # nav linki her sayfada

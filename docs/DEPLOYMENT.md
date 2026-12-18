@@ -10,6 +10,29 @@ Bu kılavuz, Kanıtİzi Web'i kontrollü pilot için tek bir sunucuda
 python webapp.py --data D:/kanitizi-data
 ```
 
+Dağıtım öncesi çalışan build’i doğrulamak için:
+
+```bash
+python webapp.py --version
+curl http://127.0.0.1:8780/healthz
+```
+
+İki çıktının aynı sürümü göstermesi beklenir.
+
+### Container pilotu
+
+Docker kurulu bir pilot sunucuda:
+
+```bash
+docker compose -f docker-compose.pilot.yml up -d --build
+curl http://127.0.0.1:8780/healthz
+```
+
+Container varsayılan olarak host üzerinde yalnızca localhost’a yayınlanır.
+Müşteri erişimi gerekiyorsa TLS sonlandıran ters vekil 8780 portuna yönlenmeli;
+8780 doğrudan internete açılmamalıdır. Müşteri verisi named volume içindeki
+`/var/lib/kanitizi` altında tutulur ve backup prosedürü ayrıca uygulanmalıdır.
+
 Pilot varsayılanları:
 
 | Ayar | Varsayılan | Açıklama |
@@ -58,8 +81,25 @@ kaydında iz kodları buraya düşer.
 ## 4. İzleme
 
 - **`GET /healthz`** — oturum gerektirmez; `{"status":"ok",
-  "pending_runs":N}` döner. Dışarıdan bir izleyici (ör. görev
+  "service":"kanitizi-web", "version":"4.4.4", "pending_runs":N}`
+  döner. Dışarıdan bir izleyici (ör. görev
   zamanlayıcıda dakikalık curl + e-posta uyarısı) bu ucu yoklar.
+- **`GET /readyz`** — oturum gerektirmez; SQLite bağlantısını ve veri kökünü
+  kontrol eder. Hazırsa `200`, trafik verilmemesi gereken durumda `503`
+  döner. Reverse proxy veya orchestration readiness kontrolü için kullanın.
+- Container healthcheck de `/readyz` üzerinden çalışır; böylece container
+  yalnızca süreç ayakta olduğu için değil, veri katmanı hazır olduğu için
+  sağlıklı kabul edilir.
+
+Kurulum sonrası hızlı pilot doğrulaması:
+
+```powershell
+python tools/pilot_smoke.py --expected-version 4.4.4
+```
+
+Ters vekil arkasında `--base-url https://kanitizi.sirket.com` verin. Bu
+kontrol kullanıcı girişi yapmaz; yalnızca servis, sürüm ve veri katmanı
+hazırlığını doğrular.
 - `pending_runs` sürekli artıyorsa iş kuyruğu takılıyor demektir;
   watchdog 30 dk üzerindeki koşumları otomatik hataya çevirir.
 - Disk doluluğu %90 veya 512 MB altına inince arayüz uyarı bandı gösterir
@@ -104,7 +144,7 @@ Notlar:
 - HSTS, istek günlükleri, hız sınırının IP bazlı güçlendirilmesi vekil
   katmanında eklenir.
 
-## 6. Parola sıfırlama ve davet (e-posta gönderimi olmadan)
+## 6. Parola sıfırlama ve davet (opsiyonel SMTP)
 
 Pilot sürecinde e-posta sağlayıcı bağlantısı YOKTUR:
 
@@ -116,6 +156,22 @@ Pilot sürecinde e-posta sağlayıcı bağlantısı YOKTUR:
   kullanımlık bağlantı üretir (30 dk) ve iletişir. "Parolamı unuttum"
   sayfası bilgilendirme amaçlıdır — token üretmez (herkes adına
   üretilebilmesin diye).
+
+İsteğe bağlı SMTP teslimi için şu ortam değişkenlerini tanımlayın:
+
+```text
+KANITIZI_PUBLIC_BASE_URL=https://kanitizi.example.com
+KANITIZI_SMTP_HOST=smtp.example.com
+KANITIZI_SMTP_PORT=587
+KANITIZI_SMTP_SECURITY=starttls   # starttls veya ssl
+KANITIZI_SMTP_USER=kanitizi@example.com
+KANITIZI_SMTP_PASSWORD=<secret-store üzerinden>
+KANITIZI_MAIL_FROM=kanitizi@example.com
+```
+
+SMTP gönderimi başarısız olursa token kaybolmaz; arayüz bağlantıyı güvenli
+kanaldan iletmek üzere fallback olarak gösterir. SMTP parolası veritabanına,
+audit log’a veya rapora yazılmaz.
 
 ## 7. Silme ve saklama politikası
 

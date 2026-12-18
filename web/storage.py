@@ -24,6 +24,11 @@ MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_TOTAL_BYTES = 200 * 1024 * 1024
 MAX_MEMBERS = 2000
 MAX_NAME_LEN = 120
+# Sunucu tarafı uzantı beyaz listesi (desteklenen doküman + arşiv biçimleri)
+ALLOWED_EXTENSIONS = {
+    ".zip", ".md", ".txt", ".yaml", ".yml", ".json",
+    ".csv", ".docx", ".xlsx", ".reqif",
+}
 # Windows ayrılmış aygıt adları — dosya olarak yaratılmaları sorun çıkarır
 _RESERVED_STEMS = ({"CON", "PRN", "AUX", "NUL"}
                    | {f"COM{i}" for i in range(1, 10)}
@@ -61,6 +66,15 @@ def _safe_member(name: str) -> PurePosixPath:
     parts = [part for part in p.parts if part not in (".",)]
     if not parts or any(part == ".." for part in parts):
         raise StorageError(f"Yol geçişi denemesi (zip-slip): {name!r}")
+    for part in parts:
+        if len(part) > MAX_NAME_LEN or part.startswith("."):
+            raise StorageError(f"Geçersiz zip üye adı: {name!r}")
+        if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in part):
+            raise StorageError(f"Geçersiz zip üye adı: {name!r}")
+        if part.endswith(".") or part.endswith(" "):
+            raise StorageError(f"Geçersiz zip üye adı: {name!r}")
+        if part.split(".")[0].upper() in _RESERVED_STEMS:
+            raise StorageError(f"Ayrılmış aygıt adı reddedildi: {name!r}")
     return PurePosixPath(*parts)
 
 
@@ -79,12 +93,21 @@ def runs_dir(data_root: Path, org_id: str, project_id: str) -> Path:
     return Path(data_root) / "orgs" / org_id / "projects" / project_id / "runs"
 
 
+def _check_ext(filename: str) -> None:
+    ext = Path(filename).suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise StorageError(
+            f"Desteklenmeyen dosya türü ({ext or 'uzantısız'}): {filename!r}. "
+            f"İzin verilenler: {', '.join(sorted(ALLOWED_EXTENSIONS))}")
+
+
 def save_upload(data_root: Path, org_id: str, project_id: str,
                 files: list[tuple[str, str, bytes]]) -> dict:
     """Yüklenen dosyaları paket olarak kaydeder; paket metadata döner.
 
     files: (alan_adı, dosya_adı, içerik) listesi. .zip dosyaları güvenli
-    biçimde açılır; diğerleri olduğu gibi yazılır.
+    biçimde açılır; diğerleri olduğu gibi yazılır. Hata durumunda yarıda
+    kalan paket dizini temizlenir (yetim dosya bırakılmaz).
     """
     if not files:
         raise StorageError("Dosya seçilmedi.")
@@ -95,26 +118,33 @@ def save_upload(data_root: Path, org_id: str, project_id: str,
     total = 0
     count = 0
     display = ""
-    for _field, filename, content in files:
-        safe = sanitize_name(filename)
-        if not display:
-            display = safe
-        if len(content) > MAX_FILE_BYTES:
-            raise StorageError(
-                f"{safe} çok büyük (>{MAX_FILE_BYTES // (1024*1024)} MB)")
-        total += len(content)
-        if total > MAX_TOTAL_BYTES:
-            raise StorageError("Paket toplam boyut sınırını aşıyor "
-                               f"(>{MAX_TOTAL_BYTES // (1024*1024)} MB)")
-        if safe.lower().endswith(".zip"):
-            n, sz, name = _extract_zip(io.BytesIO(content), root)
-            count += n
-            total += sz
-            if name and not display:
-                display = name
-        else:
-            (root / safe).write_bytes(content)
-            count += 1
+    try:
+        for _field, filename, content in files:
+            safe = sanitize_name(filename)
+            _check_ext(safe)
+            if not display:
+                display = safe
+            if len(content) > MAX_FILE_BYTES:
+                raise StorageError(
+                    f"{safe} çok büyük (>{MAX_FILE_BYTES // (1024*1024)} MB)")
+            total += len(content)
+            if total > MAX_TOTAL_BYTES:
+                raise StorageError("Paket toplam boyut sınırını aşıyor "
+                                   f"(>{MAX_TOTAL_BYTES // (1024*1024)} MB)")
+            if safe.lower().endswith(".zip"):
+                n, sz, name = _extract_zip(io.BytesIO(content), root)
+                count += n
+                total += sz
+                if total > MAX_TOTAL_BYTES:
+                    raise StorageError("Paket açılmış toplam boyut sınırını aşıyor")
+                if name and not display:
+                    display = name
+            else:
+                (root / safe).write_bytes(content)
+                count += 1
+    except Exception:
+        shutil.rmtree(root, ignore_errors=True)
+        raise
     return {
         "id": package_id, "display_name": display,
         # Göreli yol: yedekten geri yüklemede (farklı veri kökü) geçerli
@@ -125,11 +155,19 @@ def save_upload(data_root: Path, org_id: str, project_id: str,
 
 
 def _extract_zip(buf: io.BytesIO, root: Path) -> tuple[int, int, str]:
-    """Zip'i root altına güvenle açar: (üye sayısı, toplam bayt, kök adı)."""
+    """Zip'i root altına güvenle açar: (üye sayısı, toplam bayt, kök adı).
+
+    Akış sınırlı okuma: merkez dizin file_size yalan söylüyorsa bile
+    gerçek açılmış baytlar hem dosya hem toplam sınırında durdurulur.
+    """
     count = 0
     total = 0
     top_name = ""
-    with zipfile.ZipFile(buf) as zf:
+    try:
+        zf = zipfile.ZipFile(buf)
+    except zipfile.BadZipFile as exc:
+        raise StorageError("Geçersiz veya bozuk ZIP dosyası.") from exc
+    with zf:
         infos = [i for i in zf.infolist() if not i.is_dir()]
         if len(infos) > MAX_MEMBERS:
             raise StorageError(f"Zip çok fazla üye içeriyor (>{MAX_MEMBERS})")
@@ -141,17 +179,25 @@ def _extract_zip(buf: io.BytesIO, root: Path) -> tuple[int, int, str]:
             if info.file_size > MAX_FILE_BYTES:
                 raise StorageError(
                     f"Zip üyesi çok büyük: {info.filename!r}")
-            total += info.file_size
-            if total > MAX_TOTAL_BYTES:
-                raise StorageError("Zip açılmış toplam boyut sınırını aşıyor")
+            # Akış sınırlı gerçek okuma (sahte file_size zip bombası koruması)
+            chunks: list[bytes] = []
+            member_size = 0
+            with zf.open(info, "r") as fh:
+                while True:
+                    chunk = fh.read(65536)
+                    if not chunk:
+                        break
+                    member_size += len(chunk)
+                    if member_size > MAX_FILE_BYTES:
+                        raise StorageError(
+                            f"Zip üyesi gerçek boyutu aşıyor: {info.filename!r}")
+                    if total + member_size > MAX_TOTAL_BYTES:
+                        raise StorageError("Zip açılmış toplam boyut sınırını aşıyor")
+                    chunks.append(chunk)
+            total += member_size
             dest = root / Path(*rel.parts)
             dest.parent.mkdir(parents=True, exist_ok=True)
-            data = zf.read(info.filename)
-            if len(data) > MAX_FILE_BYTES:
-                # merkez dizin beyanı yalan söylüyorsa (zip bombası derinliği)
-                raise StorageError(
-                    f"Zip üyesi gerçek boyutu aşıyor: {info.filename!r}")
-            dest.write_bytes(data)
+            dest.write_bytes(b"".join(chunks))
             count += 1
             if not top_name:
                 top_name = rel.parts[0] if len(rel.parts) > 1 else ""
@@ -212,6 +258,21 @@ def disk_state(data_root: Path, quota_bytes: int = 0) -> dict:
     return {"used_bytes": used, "free_bytes": free,
             "disk_percent": pct, "quota_bytes": quota_bytes,
             "quota_exceeded": quota_exceeded, "disk_low": disk_low}
+
+
+def org_size_bytes(data_root: Path, org_id: str) -> int:
+    """Belirli bir organizasyonun toplam disk kullanımını (bayt) hesaplar."""
+    p = Path(data_root) / "orgs" / org_id
+    if not p.is_dir():
+        return 0
+    total = 0
+    for f in p.rglob("*"):
+        try:
+            if f.is_file():
+                total += f.stat().st_size
+        except OSError:
+            pass
+    return total
 
 
 def invalidate_size_cache() -> None:

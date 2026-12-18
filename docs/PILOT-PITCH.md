@@ -30,8 +30,9 @@ ya da örnek rapor açılır (bkz. `DEMO-SCRIPT.md`).
 
 ## Slayt 4 — Nasıl çalışır
 
-> Paketinizi zip yüklersiniz ya da CLI'da klasör gösterirsiniz. Profil
-> seçersiniz — 26262, 21434, 62304, 178C, 29148, 14971, 61508, 29119;
+> Paketinizi zip yüklersiniz ya da CLI'da klasör gösterirsiniz. Uygulanmış
+> izlenebilirlik profilini seçersiniz — 26262, 21434, 62304, 178C, 29148,
+> 14971, 61508, 29119;
 > birkaçını birlikte de seçebilirsiniz. 7 deterministik kontrol koşar.
 > Rapor ve kapı kararı dakikalar içinde. **Süreciniz değişmez, araçlarınız
 > değişmez.** [GÖSTER: 03-project.png — çoklu profil formu]
@@ -66,8 +67,8 @@ ya da örnek rapor açılır (bkz. `DEMO-SCRIPT.md`).
 ## Slayt 9 — Pilot teklifi
 
 > "Pilot programı: kendi paketlerinizle birlikte çalışıyoruz; kurulum
-> ve profil özelleştirme tarafımızda. İlk denetim raporunuz 30 dakika
-> içinde elinizde. Karşılığında vaka çalışması ve referans istiyoruz.
+> ve profil özelleştirme tarafımızda. İlk denetim raporunuzu birlikte
+> inceliyoruz. Karşılığında vaka çalışması ve referans istiyoruz.
 > Verileriniz sizde kalır — self-host." Fiyat yok, baskı yok: "önce
 > değeri görün."
 

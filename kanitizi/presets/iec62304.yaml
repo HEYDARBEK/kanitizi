@@ -22,10 +22,10 @@ evidence_expectations:
   - Risk kontrol önlemlerinin yazılım gereksinimlerine bağlanması
   - Sorun çözümü ve sürüm geçmişi kayıtları
 check_mapping:
-  C1: "Yazılım belirtimlerinin yapısal doğruluğu"
-  C2: "Belirtim içi tutarlılık (sınıf terminolojisi)"
-  C3: "Yazılım dokümanı envanteri ve referans geçerliliği"
-  C4: "Yazılım doküman bağlantılarının bütünlüğü"
+  C1: "YAML ve kaynak dosya yapısal doğruluğu"
+  C2: "JSON Schema sözleşme doğrulaması (varsa)"
+  C3: "Doküman envanteri ve çapraz referans geçerliliği"
+  C4: "Doküman içi yerel bağlantıların bütünlüğü"
   C5: "Yazılım gereksinimi→doğrulama kapanışı"
   C6: "Referans bütünlüğü (tanımsız gereksinim izi)"
-  C7: "Yazılım belirtimi durum/sürüm disiplini"
+  C7: "Belirtim durum/sürüm üstbilgi disiplini"

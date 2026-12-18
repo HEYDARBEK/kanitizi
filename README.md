@@ -1,7 +1,7 @@
 # Kanıtİzi — Kanıtlı İzlenebilirlik Denetçisi
 
-**Sürüm:** 4.3.0 · **Durum:** Web uygulaması + CLI, standart profil
-kataloğu — uçtan uca testli (142/142)
+**Sürüm:** 4.4.4 · **Durum:** Web uygulaması + CLI, standart profil
+kataloğu — kontrollü pilot aşaması
 
 Tek-ajanlı, **salt-okunur** dokümantasyon paketi denetim aracı. "Agentic AI
 System Blueprint" mühendislik disiplininden türetilmiştir: her bulgu kanıtlı,
@@ -19,8 +19,9 @@ araç çökmez — ilgili check kurulum talimatı içeren bulgu üretir.
 ## Kullanım
 
 ```bash
-# Web uygulaması (çok kullanıcılı MVP — kayıt/giriş/proje/yükleme/koşum)
+# Web uygulaması (çok kullanıcılı kontrollü pilot — kayıt/giriş/proje/yükleme/koşum)
 python webapp.py                    # http://127.0.0.1:8780
+python webapp.py --version          # web servis sürümü
 
 # Tek-kerelik yerel arayüz (oturumsuz, hızlı)
 python serve.py                     # http://127.0.0.1:8765
@@ -97,7 +98,7 @@ manifest'e yazılır); **bulgu kümesi asla etkilenmez**.
 - **P0 seyri görünümü:** web arayüzünde hedef başına P0 gelişimi
   (eski → yeni) — danışmanın müşteri paketindeki iyileşmeyi göstermesi için.
 
-## Web uygulaması (MVP)
+## Web uygulaması (kontrollü pilot)
 
 `python webapp.py` — kayıt/giriş, organizasyon bazlı veri ayrımı, proje
 yönetimi, zip/çoklu dosya yükleme, arka planda denetim koşumu, bulgu
@@ -165,8 +166,9 @@ bir check çökerse koşum devam eder; hedef pakete asla yazılmaz (koşum
 ## Testler
 
 ```bash
-python -m unittest discover -s tests -v    # 90 test
+python -m pytest -q                        # çekirdek + web testleri
 python tools/evaluate.py                   # ground-truth P/R/F1
+python tools/release_check.py              # sürüm/paketleme release gate
 ```
 
 Kapsam: A1 birim (bilinen-doğru/hatalı fixture), A2 tekrarlanabilirlik,
@@ -177,7 +179,7 @@ hedefe yazılmama kanıtı), ReqIF kapanışı ve uçtan uca, karşılaştırma
 farkları, CI çıkış kodu, marka etiketi; v4: durum semantiği (warn/skipped),
 taslak-C5 otomatik ekleme, bağımlılık guard'ları, DTD/boyut/csv
 sertleştirmesi, maskeleme, kilitli dosya toleransı, değerlendirme
-altyapısı birim testleri, `--version`, taslak uç noktası; Web MVP:
+ altyapısı birim testleri, `--version`, taslak uç noktası; kontrollü pilot web uygulaması:
 multipart ayrıştırıcı (ikili içerik), kimlik doğrulama (PBKDF2, oturum
 süresi), zip-slip/sembolik bağ/boyut saldırıları, HTTP uçtan uca akış
 (kayıt → proje → yükleme → koşum → rapor/indirme), org veri ayrımı (404),
@@ -225,6 +227,9 @@ yok, README'de kırık link.
   ile gezilebilir; dağıtım için herhangi bir statik sunucu.
 - **Örnek denetim raporu:** `site/assets/sample-report.html` (gerçek
   koşumdan; HOLD + P0 bulgulu).
+- **Örnek INCOMPLETE raporu:** `site/assets/sample-report-incomplete.html`
+  (yanlış profil seçilen paket; "değerlendirilemedi" kararı, Türkçe
+  gerekçe ve sonraki adım önerisiyle).
 - **Ürün kimliği ve konumlandırma kanonu:** `docs/PRODUCT.md`.
 - **Kullanım kılavuzu:** `docs/USER-GUIDE.md`.
 - **Pilot sunum metni:** `docs/PILOT-PITCH.md` · **Demo betiği:**

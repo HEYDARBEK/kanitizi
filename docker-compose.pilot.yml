@@ -1,0 +1,19 @@
+services:
+  kanitizi:
+    build: .
+    image: kanitizi:4.4.4
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8780:8780"
+    volumes:
+      - kanitizi-data:/var/lib/kanitizi
+    environment:
+      KANITIZI_DATA: /var/lib/kanitizi
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+
+volumes:
+  kanitizi-data:

@@ -31,6 +31,8 @@ ACTIONS = {
     "invite_accept": "Davet kullanıldı",
     "password_reset": "Parola sıfırlandı",
     "role_change": "Rol değiştirildi",
+    "demo_load": "Örnek paket yüklendi",
+    "org_delete": "Kuruluş silindi",
     "backup_create": "Yedek alındı",
     "backup_restore": "Yedekten geri yüklendi",
 }

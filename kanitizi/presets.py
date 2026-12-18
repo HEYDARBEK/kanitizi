@@ -106,18 +106,29 @@ def default_preset() -> Preset:
     )
 
 
-def _load_one(name_or_path: str) -> Preset:
+def _load_one(name_or_path: str, allow_file_path: bool = True) -> Preset:
     """Tek profili yükler (eski load_preset davranışının aynısı +
-    yeni üstveri alanları)."""
+    yeni üstveri alanları).
+
+    allow_file_path=False (web/SaaS modu): yalnızca paket içi hazır
+    profiller (available()) kabul edilir; keyfi yerel dosya yolu reddedilir.
+    """
     if not name_or_path or name_or_path == "generic":
         return default_preset()
-    p = Path(name_or_path)
-    if not p.is_file():
+    if not allow_file_path:
+        if name_or_path not in available():
+            raise ValueError(
+                f"Geçersiz profil adı: {name_or_path!r} "
+                f"(hazır olanlar: {', '.join(available())})")
         p = PRESETS_DIR / f"{name_or_path}.yaml"
-    if not p.is_file():
-        raise FileNotFoundError(
-            f"Profil bulunamadı: {name_or_path} "
-            f"(arandı: {p}; hazır olanlar: {available()})")
+    else:
+        p = Path(name_or_path)
+        if not p.is_file():
+            p = PRESETS_DIR / f"{name_or_path}.yaml"
+        if not p.is_file():
+            raise FileNotFoundError(
+                f"Profil bulunamadı: {name_or_path} "
+                f"(arandı: {p}; hazır olanlar: {available()})")
     if yaml is None:
         raise ValueError(MISSING_YAML_MSG)
     data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
@@ -154,7 +165,7 @@ def load_preset(name_or_path: str | None) -> Preset:
 _SEPARATORS = (",", "+")
 
 
-def load_profiles(spec: str | None) -> Preset:
+def load_profiles(spec: str | None, allow_file_path: bool = True) -> Preset:
     """Bir veya birden çok profili yükleyip birleştirir.
 
     ``"iso26262"`` → tek profil (load_preset ile aynı).
@@ -170,9 +181,9 @@ def load_profiles(spec: str | None) -> Preset:
             parts = [p.strip() for p in spec.split(sep) if p.strip()]
             if not parts:
                 return default_preset()
-            presets = [_load_one(p) for p in parts]
+            presets = [_load_one(p, allow_file_path=allow_file_path) for p in parts]
             return _merge(presets)
-    return _load_one(spec)
+    return _load_one(spec, allow_file_path=allow_file_path)
 
 
 def _merge(presets: list[Preset]) -> Preset:
@@ -415,6 +426,12 @@ def catalog(support: str | None = None) -> list[dict]:
                     "standardın tamamı, süreç onayı, sözde-uygunluk "
                     "veya sertifikasyon değerlendirmesi"),
             }
+            row["check_mapping"] = dict(p.check_mapping)
+            row["evidence_expectations"] = list(p.evidence_expectations)
+            row["prerequisites"] = [
+                "Gereksinim kimlikleri: " + ", ".join(p.requirement_prefixes),
+                "Zorunlu iz alanları: " + ", ".join(p.required_link_fields),
+            ]
         out.append(row)
     return out
 

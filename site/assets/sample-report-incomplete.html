@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kanıtİzi Denetim Raporu — wrong-profile</title>
+<style>
+body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;padding:24px;
+color:var(--foreground,#1a1a2e);background:var(--card,#fafafa);}
+h1{font-size:1.4rem;margin:0 0 4px;} h2{font-size:1.1rem;margin-top:28px;
+border-bottom:2px solid var(--accent,#4a6fa5);padding-bottom:4px;}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9rem;}
+th,td{border:1px solid var(--border,#ccc);padding:6px 10px;text-align:left;vertical-align:top;}
+th{background:var(--accent,#4a6fa5);color:#fff;font-weight:600;}
+.meta td:first-child{width:180px;background:#f0f2f8;}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.75rem;
+font-weight:700;color:#fff;}
+.P0{background:#a93226;}.P1{background:#b34700;}.P2{background:#8a6a00;}.P3{background:#5c6b78;}
+.ok{color:#1e8449;font-weight:700;}.fail{color:#c0392b;font-weight:700;}
+.warn{color:#8a6a00;font-weight:700;}.skip{color:#5c6b78;font-weight:700;}
+.verdict-HOLD{background:#c0392b;color:#fff;padding:6px 14px;border-radius:6px;
+font-weight:700;display:inline-block;margin:6px 0;}
+.verdict-OK{background:#1e8449;color:#fff;padding:6px 14px;border-radius:6px;
+font-weight:700;display:inline-block;margin:6px 0;}
+.verdict-INCOMPLETE{background:#8a6a00;color:#fff;padding:6px 14px;border-radius:6px;
+font-weight:700;display:inline-block;margin:6px 0;}
+.incomplete-box{border:1px solid #8a6a00;background:#fdf6e3;padding:8px 14px;
+margin:10px 0;border-radius:6px;}
+.incomplete-box ul{margin:6px 0 2px 0;}
+.finding{border-left:4px solid var(--accent,#4a6fa5);padding:8px 12px;margin:10px 0;
+background:var(--background,#fff);box-shadow:0 1px 2px rgba(0,0,0,.06);}
+.finding .ev{color:var(--muted-foreground,#666);font-size:.85rem;margin-top:4px;}
+code{background:#eef;padding:1px 4px;border-radius:3px;font-size:.85rem;}
+blockquote{border-left:4px solid var(--accent,#4a6fa5);margin:8px 0;padding:4px 14px;
+background:var(--background,#fff);}
+footer{margin-top:32px;color:var(--muted-foreground,#888);font-size:.8rem;}
+</style></head><body>
+<h1>Kanıtİzi Denetim Raporu</h1>
+<p>Hazırlayan: <b>Örnek Denetim Danışmanlığı</b></p>
+<div class="verdict-INCOMPLETE">KAPI KARARI: ⚠ INCOMPLETE — değerlendirilemedi</div>
+<div class="incomplete-box"><b>Değerlendirilemedi — nedenler.</b> Denetim kapsam koşulları sağlanmadan tamamlandı; bu koşum uygunluk kanıtı olarak kullanılamaz.<ul><li><b>Profil uyuşmazlığı:</b> profil iso26262 gereksinim önekleri (REQ, FR, SR, SYS, SRS, SAF, ASR) pakette hiçbir gereksinimle eşleşmedi — paket bu profil için değerlendirilemedi (yanlış profil seçimi olabilir)</li></ul><p><b>Sonraki adım:</b> Seçilen profil paketteki gereksinimlerle eşleşmedi. Doğru profili seçerek denetimi yeniden çalıştırın.</p></div>
+<table class="meta"><tbody><tr><td>Hedef</td><td>wrong-profile</td></tr><tr><td>Dosya sayısı</td><td>4</td></tr><tr><td>Başlangıç</td><td>2026-11-03T11:11:06+00:00</td></tr><tr><td>Süre (sn)</td><td>0.0</td></tr><tr><td>Salt-okunur kanıtı</td><td>✅ hedef değişmedi</td></tr><tr><td>Toplam bulgu</td><td>1</td></tr><tr><td>Profil(ler)</td><td><code>iso26262</code></td></tr></tbody></table>
+<p class="tech-ref"><small>Teknik referans — koşum: <code>20261103T111106Z-d8d652</code> · araç sürümü: v4.4.4</small></p>
+<h2>Yönetici özeti</h2>
+<blockquote>Kapı kararı: INCOMPLETE.<br>Gerekçe: profil iso26262 gereksinim önekleri (REQ, FR, SR, SYS, SRS, SAF, ASR) pakette hiçbir gereksinimle eşleşmedi — paket bu profil için değerlendirilemedi (yanlış profil seçimi olabilir). Bu koşum uygunluk kanıtı olarak kullanılamaz.<br>Bulgu sayısı: 1 (P0: 0, P1: 0, P2: 1, P3: 0); pakette 4 dosya denetlendi.<br>Öncelikli bulgu yok.<br>Kapsam: iso26262 profili; C1–C7 yapısal izlenebilirlik denetimi (doküman içeriğinin anlamsal kalitesi ölçülmez).<br>(Bulguların tamamı deterministik denetimden üretilmiştir — Verified seviyesi.)</blockquote>
+<h2>Kontrol sonuçları</h2>
+<table><tr><th>Kod</th><th>Kontrol</th><th>Durum</th><th>Bulgu</th><th>Süre</th></tr>
+<tr><td><b>C1</b></td><td>YAML sözleşme denetimi</td><td class="ok">✅ geçti</td><td>0</td><td>0.0008 sn</td></tr><tr><td><b>C2</b></td><td>Şema doğrulama</td><td class="ok">✅ geçti</td><td>0</td><td>0.0 sn</td></tr><tr><td><b>C3</b></td><td>Çapraz başvuru kapanışı</td><td class="ok">✅ geçti</td><td>0</td><td>0.0001 sn</td></tr><tr><td><b>C4</b></td><td>Bağlantı denetimi</td><td class="ok">✅ geçti</td><td>0</td><td>0.0002 sn</td></tr><tr><td><b>C5</b></td><td>İzlenebilirlik kapanışı</td><td class="warn">⚠️ uyarı</td><td>1</td><td>0.0015 sn</td></tr><tr><td><b>C6</b></td><td>Kimlik benzersizliği</td><td class="ok">✅ geçti</td><td>0</td><td>0.0001 sn</td></tr><tr><td><b>C7</b></td><td>Üstbilgi ve meta kontrol</td><td class="ok">✅ geçti</td><td>0</td><td>0.0 sn</td></tr></table>
+<p style="font-size:.85rem;color:var(--muted-foreground,#666)">Durum gösterimi: ✅ geçti (bulgu yok) · ⚠️ uyarı (yalnız uyarı/bilgi bulgusu) · ❌ bulgu (en az bir hata bulgusu) · 💥 kontrol hatası (check çöktü, koşum sürdü) · ⏭️ atlandı (bu koşumda seçilmedi). Kapı kararı: HOLD = P0/P1 bulgu var; INCOMPLETE = denetim kapsam koşulları sağlanmadan tamamlanamadı; OK = yok.</p>
+<h2>Denetim kapsamı ve sınırlar</h2><table><tr><th>Profil</th><th>Standart künyesi</th><th>Kimlik kalıpları</th><th>Zorunlu iz alanları</th></tr><tr><td><code>iso26262</code></td><td>ISO 26262:2 (2018)</td><td>REQ, FR, SR, SYS, SRS, SAF, ASR</td><td>design, tests, evidence</td></tr></table><blockquote>Bu koşum <b>yapısal izlenebilirlik denetimidir</b>; seçilen standartların tamamına uygunluk değerlendirmesi değildir. Profiller standart metnini içermez; sektörün ortak gereksinim kimlik kalıpları ve iz alan beklentileriyle çalışır. Bulgular deterministik kurallarla (<b>Verified</b>) üretilmiştir.</blockquote>
+<h2><span class='badge P2'>P2 — önemli</span> — 1 bulgu</h2><div class='finding'><b>[C5 · warning · Verified]</b> <code>traceability-registry.yaml:2</code> Registry&#x27;de gereksinim dokümanlarında tanımsız id: UR-001<div class='ev prof'>İlişkili profil: <b>s, k, i, p</b></div></div>
+
+
+<h2>İddia seviyeleri</h2>
+<p>Tüm check bulguları <b>Verified</b> (deterministik, tekrarlanabilir).
+Yönetici özeti şablon.
+Bu rapor <b>Accepted</b> iddiası içermez.</p>
+<h2>Bilinen sınırlamalar</h2><ul><li>Denetim yapısal ve deterministiktir; doküman içeriğinin anlamsal (semantik) kalitesi ölçülmez.</li><li>Aynı sayfa içi çapalar (#anchor) ve dış (http/https) bağlantılar kapsam dışıdır.</li><li>Word/Excel bulgularındaki satır numaraları paragraf/satır indeksidir; dosya biçimi gerçek satır numarası taşımaz.</li><li>Yönetici özeti LLM ile üretildiyse Observed seviyesindedir; bulgu kümesi bundan etkilenmez.</li><li>LLM özeti etkinse bulgu metinleri (dosya adları ve kanıt satırları dahil) yapılandırılmış biçimde LLM sağlayıcısına gönderilir; hassas paketlerde --no-llm kullanın.</li><li>Rapor dili Türkçedir.</li></ul>
+<footer>Kanıt dosyaları: findings.jsonl · run_manifest.json ·
+hedef hash öncesi/sonrası manifest içinde.</footer>
+</body></html>

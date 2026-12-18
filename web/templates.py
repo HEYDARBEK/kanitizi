@@ -6,10 +6,13 @@ import html
 import json
 from datetime import datetime, timezone
 
-from . import auditlog
+from . import auditlog, plans
+# INCOMPLETE gerekçe eşlemeleri — rapor ve web aynı kaynağı kullanır
+from kanitizi.render import _NEXT_STEP, _REASON_TR
 
 e = html.escape
 
+MUTED_SPAN = '<span class="muted">—</span>'
 _VERDICT_BADGE = {"HOLD": "badge-hold", "OK": "badge-ok",
                   "INCOMPLETE": "badge-incomplete"}
 # karar durumları yalnız renkle değil ikon ve metinle de ayırt edilir
@@ -40,9 +43,12 @@ def page(title: str, body: str, user: dict | None = None,
       <circle cx="54" cy="12" r="7" fill="#0e9384"/>
       <path d="M50.9 12l2.2 2.2 4-4.4" stroke="#fff" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
     </svg><span>Kanıtİzi</span></a>
-  <div class="nav-right">
+  <button class="nav-toggle" type="button" aria-label="Menüyü aç veya kapat"
+          aria-expanded="false" aria-controls="navMenu"><span class="nav-toggle-bar" aria-hidden="true"></span></button>
+  <div class="nav-right" id="navMenu">
     {admin_links}
     <a href="/standards" title="Standart kataloğu ve destek seviyeleri">Standartlar</a>
+    <a href="/pricing" title="Planlar ve kotalar">Planlar</a>
     <span class="nav-org" title="Organizasyon">{e(user['org_name'])}
       <small>· {e(user.get('org_plan', 'pilot'))}</small></span>
     <span class="nav-user">{e(user['email'])}</span>
@@ -67,10 +73,176 @@ def page(title: str, body: str, user: dict | None = None,
 <main class="container">
 {body}
 </main>
-<footer class="footer">Kanıtİzi — kanıtlı izlenebilirlik denetçisi ·
-denetimler salt-okunur · raporlar Verified/Observed iddia seviyeleriyle</footer>
+<footer class="footer">
+  <span>Kanıtİzi — kanıtlı izlenebilirlik denetçisi · denetimler salt-okunur</span>
+  <span class="footer-links">
+    <a href="/pricing">Planlar</a> ·
+    <a href="/privacy">Gizlilik &amp; KVKK</a> ·
+    <a href="/terms">Kullanım Koşulları</a>
+  </span>
+</footer>
 <script src="/static/app.js"></script>
 </body></html>""".encode("utf-8")
+
+
+def landing_page(standards: list[tuple]) -> bytes:
+    """Anonim `GET /` — ürün landing page (uygulama içi, gerçek verilerle).
+
+    standards: (code, title) demetleri — presets.catalog() kaynaklı;
+    yalnızca gerçek katalog içerikleri gösterilir.
+    """
+    chips = "".join(
+        f'<span class="std-chip" title="profil: {e(str(code))}">{e(str(title))}</span>'
+        for code, title in standards)
+    return page("Kanıtİzi — kanıtlı izlenebilirlik denetçisi", f"""
+<nav class="topnav landing-nav" aria-label="Üst gezinme">
+  <a class="brand" href="/" aria-label="Kanıtİzi ana sayfa">
+    <svg class="logo" viewBox="0 0 64 24" aria-hidden="true">
+      <line x1="11" y1="12" x2="49" y2="12" stroke="currentColor" stroke-width="2" opacity=".35"/>
+      <circle cx="6" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="22" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="38" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="54" cy="12" r="7" fill="#0e9384"/>
+      <path d="M50.9 12l2.2 2.2 4-4.4" stroke="#fff" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg><span>Kanıtİzi</span></a>
+  <div class="nav-right">
+    <a href="/pricing">Planlar</a>
+    <a href="/login">Giriş yap</a>
+    <a class="btn btn-primary btn-sm" href="/register">Ücretsiz başla</a>
+  </div>
+</nav>
+<header class="hero">
+  <div class="hero-inner">
+    <span class="hero-pill">Denetim Öncesi İzlenebilirlik Kapısı</span>
+    <h1>Gereksinim izlenebilirliğini
+        <span class="hero-accent">kanıtıyla</span> denetleyin</h1>
+    <p class="hero-sub">Kanıtİzi, Word, Excel, Markdown, YAML ve ReqIF
+      doküman paketlerinizdeki gereksinim, tasarım ve doğrulama bağlantılarını
+      deterministik kurallarla denetler; her bulguyu dosya ve satır kanıtıyla
+      raporlar. Paketleriniz salt-okunur işlenir.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="/register">Ücretsiz dene</a>
+      <a class="btn btn-ghost-light" href="/sample-report">Örnek raporu incele</a>
+      <a class="btn btn-ghost-light" href="/login">Giriş yap</a>
+    </div>
+    <div class="hero-trust">
+      <span>✓ %100 deterministik (yapay zekâ uydurması yok)</span>
+      <span>✓ Verileriniz dış servise gönderilmez</span>
+      <span>✓ SHA-256 salt-okunur dosya garantisi</span>
+    </div>
+  </div>
+</header>
+<section class="landing-section">
+  <h2>Kanıtİzi tam olarak ne yapar?</h2>
+  <p class="muted">Mühendislik ve kalite dokümanlarınızı (Word, Excel, Markdown, YAML, ReqIF)
+  tek seferde tarar; denetimden önce gözden kaçan 4 kritik sorunu dosya ve satır kanıtıyla bulur:</p>
+  <div class="catch-grid">
+    <div class="catch-card">
+      <span class="catch-icon">1</span>
+      <h3>Unutulan gereksinimleri yakalar</h3>
+      <p>Word (SRS) dokümanınızda <code>REQ-004</code> yazıyor ama Excel izlenebilirlik
+      matrisinde unutulmuşsa bunu anında <b>Kritik Engelleyici</b> olarak işaretler.</p>
+    </div>
+    <div class="catch-card">
+      <span class="catch-icon">2</span>
+      <h3>Eksik test ve tasarım kanıtlarını bulur</h3>
+      <p>Matriste gereksinim var ama tasarım, test veya doğrulama sütunu boş bırakılmışsa
+      hangi satırın eksik kaldığını tek tek listeler.</p>
+    </div>
+    <div class="catch-card">
+      <span class="catch-icon">3</span>
+      <h3>Kırık ve hayalet referansları ayıklar</h3>
+      <p>Matriste <code>TEST-099</code> yazıyor ama paketteki hiçbir dokümanda böyle bir
+      test yoksa ya da dosya bağlantısı kırıksa sizi uyarır.</p>
+    </div>
+    <div class="catch-card">
+      <span class="catch-icon">4</span>
+      <h3>Bozuk dosya ve sürüm eksiklerini bildirir</h3>
+      <p>Açılmayan/bozuk Word, Excel, YAML dosyalarını ve sürüm/durum başlığı unutulmuş
+      dokümanları tek raporda toplar.</p>
+    </div>
+  </div>
+</section>
+<section class="landing-section">
+  <h2>Kimler için tasarlandı?</h2>
+  <div class="steps">
+    <div class="step">
+      <h3>Kalite &amp; Denetim Danışmanları</h3>
+      <p>Müşteri doküman paketlerini denetim öncesi dakikalar içinde tarayın;
+      kendi firma adınızla (white-label) kanıtlı ön-denetim raporu teslim edin.</p></div>
+    <div class="step">
+      <h3>Sistem &amp; Yazılım Mühendisleri</h3>
+      <p>Eksik gereksinim kapanışlarını, kırık bağlantıları ve tanımsız test
+      referanslarını sürüm çıkmadan yakalayın.</p></div>
+    <div class="step">
+      <h3>Regülasyonlu Ürün Ekipleri</h3>
+      <p>Otomotiv, medikal, havacılık ve endüstriyel projelerde izlenebilirlik
+      matrisi hijyenini tekrarlanabilir biçimde koruyun.</p></div>
+  </div>
+</section>
+<section class="landing-section">
+  <h2>3 adımda nasıl çalışır?</h2>
+  <div class="steps">
+    <div class="step"><span class="step-no" aria-hidden="true">1</span>
+      <h3>Doküman paketinizi yükleyin</h3>
+      <p>Gereksinim dokümanlarınızı ve Excel/YAML izlenebilirlik matrisinizi
+      (.zip veya tekil dosyalar) yükleyin. Dosyalarınız asla değiştirilmez.</p></div>
+    <div class="step"><span class="step-no" aria-hidden="true">2</span>
+      <h3>7 otomatik kontrol çalışsın</h3>
+      <p>Dosya doğruluğu, kimlik benzersizliği, kırık bağlantılar, sürüm başlıkları
+      ve gereksinim→test kapanışı tamamen deterministik kurallarla kontrol edilir.</p></div>
+    <div class="step"><span class="step-no" aria-hidden="true">3</span>
+      <h3>Yönetici raporunu indirin</h3>
+      <p>Her eksik; dosya adı, satır numarası ve çözüm önerisiyle sunulur.
+      Sonuç <b>Geçti (OK)</b>, <b>Yayınlanamaz (HOLD)</b> veya
+      <b>Değerlendirilemedi (INCOMPLETE)</b> olarak net bildirilir.</p></div>
+  </div>
+</section>
+<section class="landing-section">
+  <h2>Gerçek bir denetim raporu önizlemesi</h2>
+  <p class="muted">Aşağıdaki önizleme, gerçek bir denetim koşumundan
+  üretilmiş örnek rapordur (kritik eksikler nedeniyle yayınlanamaz / HOLD kararıyla).</p>
+  <div class="report-preview">
+    <iframe src="/sample-report" title="Örnek Kanıtİzi denetim raporu"
+      loading="lazy" sandbox=""></iframe>
+  </div>
+  <p><a class="btn btn-ghost" href="/sample-report">Raporu tam ekranda aç</a></p>
+</section>
+<section class="landing-section">
+  <h2>Çalıştığı standart profilleri</h2>
+  <p class="muted">Profiller, standart metnini içermez; sektörün ortak
+  gereksinim kimlik kalıpları ve izlenebilirlik alan beklentileriyle
+  çalışır. Ayrıntılı kapsam için giriş sonrası
+  <a href="/standards">standart kataloğuna</a> bakın.</p>
+  <div class="std-chips">{chips}</div>
+</section>
+<section class="landing-section">
+  <h2>Şeffaf planlar</h2>
+  <p class="muted">Ücretsiz başlayın; ekibiniz veya danışmanlık müşterileriniz
+  büyüdükçe yükseltin.</p>
+  {_pricing_cards_html()}
+</section>
+<section class="landing-section">
+  <div class="honesty-box">
+    <h2>Kapsam ve sınırlar — dürüstçe</h2>
+    <ul>
+      <li>Kanıtİzi <b>yapısal izlenebilirlik ve doküman denetimi</b>
+      yapar; standartların tüm maddelerini değerlendirmez.</li>
+      <li><b>Uygunluk, sertifikasyon veya kabul garantisi vermez.</b>
+      Kabul, sahip onayı ve release kapısına aittir.</li>
+      <li>OK = kritik bulgu yok; HOLD = P0/P1 bulgu var;
+      INCOMPLETE = denetim kapsam koşulları sağlanmadan tamamlandı
+      (uygunluk kararı değildir).</li>
+    </ul>
+  </div>
+</section>
+<section class="landing-section landing-final">
+  <h2>Kanıtlı denetime geçmeye hazır mısınız?</h2>
+  <div class="hero-cta">
+    <a class="btn btn-primary" href="/register">Ücretsiz kayıt olun</a>
+    <a class="btn btn-ghost" href="/pricing">Planları incele</a>
+  </div>
+</section>""")
 
 
 def login_page(error: str = "", email: str = "") -> bytes:
@@ -139,6 +311,9 @@ kullanın.</p>
     <input type="text" name="brand" maxlength="80"
       value="{e(f.get('brand', ''))}"
       placeholder="ÖR: ACME Kalite Danışmanlık"></label>
+  <p class="muted small">Hesap oluşturarak <a href="/terms">Kullanım Koşulları</a>
+    ve <a href="/privacy">Gizlilik &amp; KVKK Aydınlatma Metni</a>'ni kabul
+    etmiş olursunuz.</p>
   <button class="btn btn-primary" type="submit">Hesap oluştur</button>
 </form>
 <p class="muted">Zaten hesabınız var mı? <a href="/login">Giriş yapın</a></p>
@@ -159,7 +334,7 @@ def standards_page(user: dict, catalog_rows: list[dict],
         PLANNED: '<span class="badge badge-muted">Yol haritasında</span>',
     }
     meaning = "".join(
-        f"<div class='card'><h3>{e(level_labels[lvl]['label'])}</h3>"
+        f"<div class='card level-card level-{e(lvl)}'><h3>{e(level_labels[lvl]['label'])}</h3>"
         f"<p>{e(level_labels[lvl]['meaning'])}</p></div>"
         for lvl in (FULL, PARTIAL, PLANNED))
     rows = ""
@@ -178,13 +353,31 @@ def standards_page(user: dict, catalog_rows: list[dict],
             else "<span class='muted'>—</span>"
         note = f"<br><small class='muted'>{e(s['note'])}</small>" \
             if s.get("note") else ""
+        detail = ""
+        if s.get("check_mapping"):
+            checks = "".join(
+                f"<li><code>{e(cid)}</code> {e(label)}</li>"
+                for cid, label in s["check_mapping"].items())
+            prerequisites = "".join(
+                f"<li>{e(item)}</li>" for item in s.get("prerequisites", []))
+            evidence = "".join(
+                f"<li>{e(item)}</li>"
+                for item in s.get("evidence_expectations", []))
+            detail = ("<details><summary>Profil ayrıntıları</summary>"
+                      "<p><b>Kontrollerin anlamı</b></p><ul>" + checks +
+                      "</ul><p><b>Başlamak için gerekenler</b></p><ul>" +
+                      prerequisites + "</ul><p><b>Beklenen kanıt örnekleri</b></p><ul>" +
+                      (evidence or "<li>Profil YAML'ında belirtilmemiş</li>") +
+                      "</ul><p class='muted'>Bu liste uygunluk kanıtı değildir; "
+                      "profilin C1–C7 için kullandığı yapısal beklentileri gösterir.</p>"
+                      "</details>")
         rows += (
             f"<tr><td><code>{e(s['code'])}</code></td>"
             f"<td>{lvl_badge.get(s['support'], e(s['support']))}</td>"
             f"<td>{e(s['title'])}{note}</td>"
             f"<td>{e(s.get('edition', '—'))}</td>"
             f"<td>{e(s.get('publisher', '—'))}</td>"
-            f"<td>{cov_html or '<span class=\"muted\">—</span>'}</td>"
+            f"<td>{cov_html or MUTED_SPAN}{detail}</td>"
             f"<td>{src_html}</td></tr>")
     n_full = sum(1 for s in catalog_rows if s["support"] == FULL)
     n_part = sum(1 for s in catalog_rows if s["support"] == PARTIAL)
@@ -199,7 +392,20 @@ garantisi vermez</b>. Bir profil, o standardın sektördeki ortak gereksinim
 kimlik kalıpları ve izlenebilirlik alan beklentileriyle C1–C7 denetimini
 koşar; standardın tamamının uygunluk değerlendirmesi değildir. Profiller
 standart metnini içermez.</div>
-{meaning}
+<div class="level-grid">{meaning}</div>
+<div class="card"><h2>C1–C7 neyi kontrol eder?</h2>
+<p class="muted">Bu kontroller doküman paketinin yapısını ve izlerini inceler;
+standart maddelerini, süreç uygulamasını veya ürünün gerçek dünyadaki güvenliğini
+tek başına doğrulamaz.</p>
+<ul>
+<li><b>C1</b> YAML/şema ve zorunlu sözleşme alanları</li>
+<li><b>C2</b> yapı ve alan tutarlılığı</li>
+<li><b>C3</b> dokümanlar arası referans ve çapraz belge izleri</li>
+<li><b>C4</b> bağlantıların hedefe ulaşması</li>
+<li><b>C5</b> gereksinimden tasarım/test/kanıta izlenebilirlik</li>
+<li><b>C6</b> kimlik benzersizliği ve tanımsız izlerin yakalanması</li>
+<li><b>C7</b> başlıkta sürüm/durum beyanı</li>
+</ul></div>
 <div class="card" style="overflow-x:auto">
 <table class="tbl">
 <tr><th>Profil</th><th>Destek</th><th>Standart</th><th>Baskı/yıl</th>
@@ -214,8 +420,35 @@ henüz denetlenebilir profil taşımaz — tahmini destek değil, dürüst
 durum bildirimidir.</p>""", user=user)
 
 
+def _run_badge(verdict: str) -> str:
+    """Son denetimler tablosu için gerçek karar rozeti."""
+    icon = _VERDICT_ICON.get(verdict, "")
+    desc = _VERDICT_DESC.get(verdict, "")
+    cls = _VERDICT_BADGE.get(verdict, "badge-muted")
+    return (f'<span class="badge {cls}">{icon} {e(verdict)}'
+            + (f' — {e(desc)}' if desc else "") + "</span>")
+
+
 def projects_page(user: dict, projects: list[dict],
-                  flash: str = "") -> bytes:
+                  flash: str = "", recent_runs: list[dict] | None = None,
+                  usage: dict | None = None
+                  ) -> bytes:
+    recent_runs = recent_runs or []
+    usage_html = ""
+    if usage:
+        pl = usage["plan"]
+        mb_used = usage["org_bytes"] / (1024 * 1024)
+        mb_cap = f"{pl.max_storage_mb} MB" if pl.max_storage_mb else "sınırsız"
+        run_cap = f"{pl.max_runs_per_month}" if pl.max_runs_per_month else "sınırsız"
+        proj_cap = f"{pl.max_projects}" if pl.max_projects else "sınırsız"
+        usage_html = f"""
+<div class="usage-bar">
+  <div><b>Plan:</b> <span class="badge badge-ok">{e(pl.title)}</span></div>
+  <div><b>Proje:</b> {len(projects)} / {proj_cap}</div>
+  <div><b>Aylık denetim:</b> {usage['runs_month']} / {run_cap}</div>
+  <div><b>Depolama:</b> {mb_used:.1f} MB / {mb_cap}</div>
+  <a class="btn btn-ghost btn-sm" href="/pricing">Planı yükselt</a>
+</div>"""
     rows = "".join(f"""
 <tr>
   <td><a class="proj-link" href="/projects/{p['id']}">{e(p['name'])}</a>
@@ -223,12 +456,45 @@ def projects_page(user: dict, projects: list[dict],
   <td><span class="badge badge-muted">{e(p['preset'])}</span></td>
   <td class="muted">{e((p['created_at'] or '')[:10])}</td>
 </tr>""" for p in projects)
-    empty = ('<p class="muted">Henüz projeniz yok. İlk projenizi oluşturun.</p>'
-             if not projects else "")
+    if projects:
+        proj_html = (f'<h2>Projeleriniz ({len(projects)})</h2>'
+                     f'<table class="tbl">{rows}</table>')
+    else:
+        proj_html = f"""
+<div class="empty-state">
+  <h3>Henüz projeniz yok</h3>
+  <p class="muted">İlk projenizi oluşturun, doküman paketinizi yükleyin
+  ve kanıtlı izlenebilirlik denetiminizi başlatın. Gösterilecek başka
+  bir şey uydurmayız — veri yoksa burası boş kalır.</p>
+</div>"""
+    if recent_runs:
+        run_rows = "".join(f"""
+<tr>
+  <td><a href="/runs/{r['id']}">{e(r.get('project_name') or r['id'][:8])}</a></td>
+  <td>{_run_badge(str(r.get('verdict') or ''))}</td>
+  <td class="muted">{r.get('findings_total', 0)} bulgu</td>
+  <td class="muted">{e(str(r.get('preset') or ''))}</td>
+  <td class="muted">{e((r.get('finished_at') or '')[:19].replace('T', ' '))}</td>
+</tr>""" for r in recent_runs)
+        recent_html = (f"<h2>Son denetimler</h2>"
+                       f'<table class="tbl">{run_rows}</table>')
+    else:
+        recent_html = """
+<div class="empty-state">
+  <h3>Henüz denetim yok</h3>
+  <p class="muted">Bir projeye paket yükleyip denetim başlattığınızda
+  sonuçlar — gerçek kararlarıyla — burada listelenir.</p>
+</div>"""
     return page("Projeler", f"""
 <div class="page-head">
-  <h1>Projeler</h1>
+  <div>
+    <h1>Denetim masası</h1>
+    <p class="muted">{e(user['org_name'])} kuruluşu için projeler ve
+    denetimler. Tüm veriler yalnızca kuruluşunuza aittir.</p>
+  </div>
+  <a class="btn btn-ghost btn-sm" href="/templates/traceability-matrix.csv">⬇ Başlangıç şablonu (CSV)</a>
 </div>
+{usage_html}
 <div class="grid-2">
   <div class="card">
     <h2>Yeni proje</h2>
@@ -244,10 +510,11 @@ def projects_page(user: dict, projects: list[dict],
     </form>
   </div>
   <div class="card">
-    <h2>Projeleriniz ({len(projects)})</h2>
-    {empty}
-    <table class="tbl">{rows}</table>
+    {proj_html}
   </div>
+</div>
+<div class="card dashboard-runs">
+  {recent_html}
 </div>""", user=user, flash=flash)
 
 
@@ -271,16 +538,20 @@ def project_page(user: dict, project: dict, packages: list[dict],
     def _del_pkg_form(p: dict) -> str:
         if not is_owner:
             return ""
+        run_note = (" Koşum geçmişi de silinir." if p.get("run_count") else "")
         return (f'<form method="post" action="/projects/{pid}/packages/'
                 f'{p["id"]}/delete" class="inline" '
                 f'data-confirm="Paket ve dosyaları kalıcı olarak '
-                f'silinsin mi? Bu işlem geri alınamaz.">'
+                f'silinsin mi?{run_note} Bu işlem geri alınamaz.">'
                 f'<button class="btn btn-ghost btn-sm" type="submit">'
                 f'Sil</button></form>')
 
     pkg_rows = "".join(f"""
 <tr>
-  <td><b>{e(p['display_name'])}</b></td>
+  <td><b>{e(p['display_name'])}</b>
+    <details class="package-files"><summary>Dosyaları göster</summary>
+    <ul>{''.join(f'<li>{e(n)}</li>' for n in p.get('file_names', [])) or '<li class="muted">Dosya listesi yok</li>'}</ul>
+    </details></td>
   <td>{p['file_count']} dosya</td>
   <td class="muted">{p['size_bytes'] / 1024:.0f} KB</td>
   <td class="muted">{e((p['created_at'] or '')[:16].replace('T', ' '))}</td>
@@ -289,11 +560,23 @@ def project_page(user: dict, project: dict, packages: list[dict],
     pkg_opts = "".join(
         f'<option value="{e(p["id"])}">{e(p["display_name"])}'
         f' ({p["file_count"]} dosya)</option>' for p in packages)
-    run_rows = "".join(_run_row(r) for r in runs)
+    pkg_preview = "".join(
+        f'<details class="package-files"><summary>{e(p["display_name"])} — '
+        f'{p["file_count"]} dosya</summary><ul>'
+        f'{"".join(f"<li>{e(n)}</li>" for n in p.get("file_names", []))}'
+        f'</ul></details>' for p in packages)
+    run_rows = "".join(_run_row(r, is_owner) for r in runs)
     empty_runs = ('<p class="muted">Henüz denetim koşulmadı.</p>'
                   if not runs else "")
-    no_pkg = ('<p class="warn">Önce bir doküman paketi yükleyin.</p>'
-              if not packages else "")
+    no_pkg = (f"""
+<div class="demo-banner">
+  <div><b>Henüz doküman paketi yok mu?</b>
+    <span class="muted small">Örnek SRS (Word) + İzlenebilirlik Matrisi (Excel) paketiyle 10 saniyede gerçek denetim sonucunu görün.</span>
+  </div>
+  <form method="post" action="/projects/{pid}/demo" class="inline">
+    <button class="btn btn-primary btn-sm" type="submit">⚡ Örnek paketle dene</button>
+  </form>
+</div>""" if not packages else "")
     del_project = (f"""
   <form method="post" action="/projects/{pid}/delete" class="inline"
     data-confirm="Proje kalıcı olarak silinsin mi? (Yalnız paketsiz projeler silinebilir.)">
@@ -317,9 +600,14 @@ def project_page(user: dict, project: dict, packages: list[dict],
     üzerinde değişiklik yapılmaz.</p>
     <form method="post" action="/projects/{pid}/packages"
       enctype="multipart/form-data">
-      <label>Dosya(lar)<input type="file" name="files" multiple required
+      <label>Dosya(lar)<input id="package-files" type="file" name="files" multiple required
         accept=".zip,.md,.txt,.yaml,.yml,.json,.csv,.docx,.xlsx,.reqif"></label>
+      <div id="drop-zone" class="drop-zone" tabindex="0">
+        Dosyaları buraya sürükleyip bırakın veya yukarıdaki düğmeyle seçin.
+        <span id="selected-files" class="muted small"></span>
+      </div>
       <button class="btn btn-primary" type="submit">Yükle</button>
+      <a class="btn btn-ghost btn-sm" href="/templates/traceability-matrix.csv">⬇ Şablon CSV indir</a>
     </form>
   </div>
   <div class="card">
@@ -327,6 +615,8 @@ def project_page(user: dict, project: dict, packages: list[dict],
     {no_pkg}
     <form method="post" action="/projects/{pid}/runs">
       <label>Paket<select name="package" required>{pkg_opts}</select></label>
+      <p class="muted small">Seçilebilir paketlerin tam dosya listesi:</p>
+      {pkg_preview}
       <label>Profiller <small>(Ctrl ile birden çok seçilebilir)</small>
         <select name="preset" size="5" multiple>{_preset_options(
           default=project['preset'])}</select></label>
@@ -342,8 +632,9 @@ def project_page(user: dict, project: dict, packages: list[dict],
       <button class="btn btn-primary" type="submit"
         {'disabled' if not packages else ''}>Denetimi başlat</button>
     </form>
-    <p class="muted small">LLM özeti kapalıdır: bulgu verileriniz dış
-    servise gönderilmez. Yönetici özeti şablondan üretilir.</p>
+    <p class="muted small">%100 deterministik kural motoru: dokümanlarınız
+    hiçbir dış yapay zekâ servisine gönderilmez; aynı pakette her zaman aynı
+    kanıtlı sonucu verir.</p>
   </div>
 </div>
 <div class="card">
@@ -360,7 +651,7 @@ def project_page(user: dict, project: dict, packages: list[dict],
 </div>""", user=user, flash=error)
 
 
-def _run_row(r: dict) -> str:
+def _run_row(r: dict, is_owner: bool = False) -> str:
     verdict = r.get("verdict")
     vb = (f'<span class="badge {_VERDICT_BADGE.get(verdict, "badge-muted")}">'
           f'{e(verdict or "")}</span>' if verdict else "")
@@ -381,7 +672,11 @@ def _run_row(r: dict) -> str:
 <td>{st}</td><td>{vb}</td>
 <td>{r.get('findings_total') if r.get('findings_total') is not None else '—'}
   <small class="muted">{e(dist)}</small></td>
-<td class="muted small">{e((r.get('queued_at') or '')[:16].replace('T', ' '))}</td>
+<td class="muted small">{e((r.get('queued_at') or '')[:16].replace('T', ' '))}
+  {((f'<form method="post" action="/runs/{e(r["id"])}/delete" class="inline" '
+      f'data-confirm="Bu koşum ve raporları kalıcı olarak silinsin mi?">'
+      f'<button class="btn btn-ghost btn-sm" type="submit">Koşumu sil</button></form>') if is_owner else '')}
+</td>
 </tr>"""
 
 
@@ -426,64 +721,94 @@ def run_page(user: dict, run: dict) -> bytes:
     reasons = run.get("incomplete_reasons") or []
     if reasons:
         items = "".join(
-            f"<li><b>[{e(str(r.get('code')))}]</b> "
+            f"<li><b>{e(_REASON_TR.get(str(r.get('code') or ''), str(r.get('code') or '?')))}:</b> "
             f"{e(str(r.get('message', '')))}</li>" for r in reasons)
+        kodlar = [str(r.get("code") or "") for r in reasons]
+        oneri = next((_NEXT_STEP.get(k) for k in kodlar if k in _NEXT_STEP),
+                     None)
+        oneri_html = (f'<p><b>Sonraki adım:</b> {e(oneri)}</p>'
+                      if oneri else "")
         inc_html = (f'<div class="warn"><b>Değerlendirilemedi — nedenler'
                     f'</b><ul>{items}</ul>'
-                    f'Bu koşum uygunluk kanıtı olarak kullanılamaz.</div>')
+                    f'Bu koşum uygunluk kanıtı olarak kullanılamaz.'
+                    f'{oneri_html}</div>')
     prio = run.get("findings_by_priority") or "{}"
     try:
         prio = json.loads(prio) if isinstance(prio, str) else prio
     except ValueError:
         prio = {}
+    crit_n = prio.get("P0", 0) + prio.get("P1", 0)
+    warn_n = prio.get("P2", 0) + prio.get("P3", 0)
     dist = " · ".join(f"{k}: {v}" for k, v in sorted(prio.items())) or "bulgu yok"
     return page("Koşum " + rid[:8], f"""
 <div class="page-head">
-  <h1>Denetim sonucu <small class="muted">({e(run.get('package_name', ''))})</small></h1>
+  <div>
+    <h1>Denetim sonucu <small class="muted">({e(run.get('package_name', ''))})</small></h1>
+    <p class="muted small">Profil: <b>{e(run['preset'])}</b> · Tamamlanma: {e((run.get('finished_at') or '')[:19].replace('T', ' '))}</p>
+  </div>
   <a class="btn btn-ghost" href="/projects/{e(run['project_id'])}">← Projeye dön</a>
 </div>
+<div class="run-kpi-grid">
+  <div class="run-kpi {'run-kpi-crit' if verdict == 'HOLD' else ('run-kpi-ok' if verdict == 'OK' else 'run-kpi-warn')}">
+    <span class="kpi-lbl">Denetim Kararı</span>
+    <div class="run-kpi-badge">{vb}</div>
+  </div>
+  <div class="run-kpi {'run-kpi-crit' if crit_n else 'run-kpi-ok'}">
+    <span class="kpi-lbl">Kritik Eksikler (P0 / P1)</span>
+    <div class="run-kpi-val">{crit_n}</div>
+    <span class="muted small">{'Yayın öncesi kapatılmalı' if crit_n else 'Engelleyici eksik yok'}</span>
+  </div>
+  <div class="run-kpi run-kpi-warn">
+    <span class="kpi-lbl">Uyarı &amp; İyileştirme (P2 / P3)</span>
+    <div class="run-kpi-val">{warn_n}</div>
+    <span class="muted small">İnceleme önerilir</span>
+  </div>
+  <div class="run-kpi run-kpi-info">
+    <span class="kpi-lbl">Toplam Bulgu</span>
+    <div class="run-kpi-val">{run.get('findings_total', 0)}</div>
+    <span class="muted small">{e(dist)}</span>
+  </div>
+</div>
+{inc_html}
 <div class="card">
-  <div class="run-meta">
-    {vb}
-    <span class="stat">{run.get('findings_total', 0)} bulgu</span>
-    <span class="stat muted">{e(dist)}</span>
-    <span class="stat muted">ön ayar: {e(run['preset'])}</span>
-    <span class="stat muted">{e((run.get('finished_at') or '')[:19].replace('T', ' '))}</span>
+  <div class="downloads" style="margin-top:0;padding-top:0;border-top:0">
+    <a class="btn btn-primary btn-sm" href="/runs/{e(rid)}/files/report.html" target="_blank" rel="noopener">🖨️ Raporu Aç / PDF Kaydet</a>
+    <a class="btn btn-sm" href="/runs/{e(rid)}/files/report.md">📝 Markdown Rapor</a>
+    <a class="btn btn-sm" href="/runs/{e(rid)}/archive.zip">⬇️ Tüm Dosyalar (ZIP)</a>
+    <a class="btn btn-sm" href="/runs/{e(rid)}/files/registry-draft.yaml">📋 Eksik Kayıt Taslağı</a>
+    <a class="btn btn-sm" href="/runs/{e(rid)}/files/findings.jsonl">🔢 Ham Bulgular (JSONL)</a>
+    <a class="btn btn-sm" href="/runs/{e(rid)}/files/run_manifest.json">🗃️ Teknik Manifest</a>
+    {del_form}
   </div>
-  {inc_html}
-  <div class="downloads">
-    <a class="btn btn-sm" href="/runs/{e(rid)}/files/report.html">📄 Rapor (HTML)</a>
-    <a class="btn btn-sm" href="/runs/{e(rid)}/files/report.md">📝 Rapor (Markdown)</a>
-    <a class="btn btn-sm" href="/runs/{e(rid)}/files/findings.jsonl">🔢 Bulgular (JSONL)</a>
-    <a class="btn btn-sm" href="/runs/{e(rid)}/files/run_manifest.json">🗃️ Manifest</a>
-    <a class="btn btn-sm" href="/runs/{e(rid)}/files/registry-draft.yaml">📋 Kayıt taslağı (T1)</a>
-    <a class="btn btn-sm" href="/runs/{e(rid)}/archive.zip">⬇️ Tümü (ZIP)</a>
-  </div>
-  {del_form}
 </div>
 <div class="tabs">
-  <button class="tab active" data-tab="findings">Bulgular</button>
-  <button class="tab" data-tab="report">Tam rapor</button>
+  <button class="tab active" data-tab="findings">Bulgular ({run.get('findings_total', 0)})</button>
+  <button class="tab" data-tab="report">Yönetici Raporu Önizleme</button>
 </div>
 <div id="tab-findings" class="card tab-panel">
   <div class="filters">
     <select id="f-priority">
       <option value="">Tüm öncelikler</option>
-      <option>P0</option><option>P1</option><option>P2</option><option>P3</option>
+      <option value="P0">P0 — Kritik Engelleyici</option>
+      <option value="P1">P1 — Yüksek Öncelik</option>
+      <option value="P2">P2 — Orta Uyarı</option>
+      <option value="P3">P3 — Bilgi</option>
     </select>
     <select id="f-check"><option value="">Tüm kontroller</option></select>
     <select id="f-severity">
       <option value="">Tüm önemler</option>
-      <option>error</option><option>warning</option><option>info</option>
+      <option value="error">Hata (error)</option>
+      <option value="warning">Uyarı (warning)</option>
+      <option value="info">Bilgi (info)</option>
     </select>
-    <input id="f-search" type="search" placeholder="Metin ara…">
+    <input id="f-search" type="search" placeholder="Dosya, ID veya metin ara…">
     <span id="f-count" class="muted small"></span>
   </div>
   <div id="findings-table" data-run="{e(rid)}"></div>
 </div>
 <div id="tab-report" class="tab-panel" hidden>
   <iframe class="report-frame" src="/runs/{e(rid)}/files/report.html"
-    title="Denetim raporu"></iframe>
+    title="Denetim raporu" sandbox=""></iframe>
 </div>""", user=user)
 
 
@@ -557,10 +882,9 @@ def users_page(user: dict, users: list[dict], invitations: list[dict],
 <div class="grid-2">
   <div class="card">
     <h2>Davet üret</h2>
-    <p class="muted small">Davet bağlantısı üretilir ve EKRANDA gösterilir;
-    e-posta gönderilmez — bağlantıyı güvenli bir kanaldan davet edilecek
-    kişiye iletin. Bağlantı 24 saat geçerlidir ve kayıt e-postası davetteki
-    adresle eşleşmelidir.</p>
+    <p class="muted small">SMTP yapılandırıldıysa davet e-postayla gönderilir;
+    değilse bağlantı ekranda gösterilir. Bağlantı 24 saat geçerlidir ve kayıt
+    e-postası davetteki adresle eşleşmelidir.</p>
     <form method="post" action="/users/invite">
       <label>E-posta<input type="email" name="email" required
         maxlength="120" placeholder="kullanici@sirket.com"></label>
@@ -581,6 +905,16 @@ def users_page(user: dict, users: list[dict], invitations: list[dict],
 <div class="card">
   <h2>Davetler ({len(invitations)})</h2>
   {f'<table class="tbl"><tr><th>E-posta</th><th>Rol</th><th>Üretim</th><th>Durum</th></tr>{inv_rows}</table>' if invitations else '<p class="muted">Davet yok.</p>'}
+</div>
+<div class="card danger-zone">
+  <h2>Kuruluş verilerini kalıcı olarak sil (KVKK)</h2>
+  <p class="muted small">Bu işlem kuruluşunuza ait tüm kullanıcıları, projeleri,
+  yüklenen doküman paketlerini, denetim raporlarını ve denetim kayıtlarını
+  diskten ve veritabanından kalıcı olarak siler. Geri alınamaz.</p>
+  <form method="post" action="/org/delete"
+    data-confirm="DİKKAT: Kuruluşunuz ve TÜM verileri kalıcı olarak silinsin mi? Bu işlem geri alınamaz.">
+    <button class="btn btn-danger btn-sm" type="submit">Kuruluşu ve tüm verileri sil</button>
+  </form>
 </div>""", user=user, flash=error or notice,
        flash_kind="error" if error else "info")
 
@@ -603,4 +937,113 @@ def audit_log_page(user: dict, events: list[dict]) -> bytes:
 olayları (son {len(events)} kayıt). Kayıtlar silinemez.</p>
 <div class="card">
   {f'<table class="tbl"><tr><th>Zaman</th><th>Olay</th><th>Kullanıcı</th><th>Hedef</th><th>Ayrıntı</th></tr>{rows}</table>' if events else '<p class="muted">Kayıt yok.</p>'}
+</div>""", user=user)
+
+
+def _pricing_cards_html(current_plan: str = "") -> str:
+    sales = e(plans.upgrade_contact())
+    cards = [
+        ("free", plans.PLANS["free"], False, [
+            "2 aktif proje, ayda 10 denetim",
+            "50 MB kuruluş depolama kotası",
+            "Word, Excel, CSV, Markdown, YAML, ReqIF desteği",
+            "Tüm C1–C7 kontrolleri ve 9 standart profili",
+            "HTML / Markdown / PDF yazdırılabilir rapor",
+        ], '<a class="btn btn-ghost" href="/register">Ücretsiz başla</a>'),
+        ("pro", plans.PLANS["pro"], True, [
+            "Sınırsız proje ve sınırsız aylık denetim",
+            "2 GB kuruluş depolama + 10 ekip üyesi",
+            "White-label firma adı ile müşteri raporları",
+            "Koşumlar arası fark (karşılaştırma) raporu",
+            "Öncelikli e-posta desteği",
+        ], f'<a class="btn btn-primary" href="mailto:{sales}?subject=KanitIzi%20Pro%20Plan">Pro plana geç</a>'),
+        ("enterprise", plans.PLANS["enterprise"], False, [
+            "Sınırsız kullanıcı, 10+ GB depolama",
+            "Kendi sunucunuzda (on-premise) Docker kurulumu",
+            "Kuruma özel gereksinim kimlik ve iz profili",
+            "Sözleşmeli veri işleme (DPA) & faturalı abonelik",
+        ], f'<a class="btn btn-ghost" href="mailto:{sales}?subject=KanitIzi%20Kurumsal">Teklif iste</a>'),
+    ]
+    out = []
+    for code, spec, featured, feats, cta in cards:
+        cls = "price-card price-featured" if featured else "price-card"
+        badge = ('<span class="badge badge-ok">Önerilen</span>' if featured
+                 else ('<span class="badge badge-muted">Mevcut plan</span>'
+                       if current_plan == code else ""))
+        li = "".join(f"<li>✓ {e(f)}</li>" for f in feats)
+        out.append(f"""
+<div class="{cls}">
+  <div class="price-head"><h3>{e(spec.title)}</h3>{badge}</div>
+  <div class="price-val">{e(spec.price_label)}</div>
+  <p class="muted small">{e(spec.tagline)}</p>
+  <ul class="price-list">{li}</ul>
+  <div class="price-cta">{cta}</div>
+</div>""")
+    return '<div class="pricing-grid">' + "".join(out) + "</div>"
+
+
+def pricing_page(user: dict | None = None) -> bytes:
+    cur = user.get("org_plan", "") if user else ""
+    sales = e(plans.upgrade_contact())
+    return page("Planlar ve Fiyatlandırma", f"""
+<div class="page-head">
+  <div>
+    <h1>Planlar ve Fiyatlandırma</h1>
+    <p class="muted">Ücretsiz başlayın; ilk müşteri projenizde veya ekibinizle
+    Pro plana geçin. Sürpriz ücret yok, istediğiniz zaman verilerinizi silebilirsiniz.</p>
+  </div>
+  {'<a class="btn btn-ghost" href="/projects">← Projeler</a>' if user else '<a class="btn btn-ghost" href="/">← Ana sayfa</a>'}
+</div>
+{_pricing_cards_html(cur)}
+<div class="card">
+  <h2>Sık sorulan sorular</h2>
+  <p><b>Plan yükseltme nasıl yapılır?</b> Faturalı (havale/EFT veya kurumsal fatura)
+  geçiş için <a href="mailto:{sales}">{sales}</a> adresine kuruluş e-postanızı
+  iletmeniz yeterlidir; hesabınız aynı gün Pro plana geçirilir.</p>
+  <p><b>Dokümanlarım güvende mi?</b> Tüm paketler yalnızca kuruluşunuza ayrılmış
+  alanda saklanır, salt-okunur taranır ve harici yapay zekâ modellerine gönderilmez.</p>
+</div>""", user=user)
+
+
+def privacy_page(user: dict | None = None) -> bytes:
+    sales = e(plans.upgrade_contact())
+    return page("Gizlilik Politikası ve KVKK Aydınlatma Metni", f"""
+<div class="card">
+  <h1>Gizlilik Politikası ve KVKK Aydınlatma Metni</h1>
+  <p class="muted small">6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında bilgilendirme</p>
+  <h2>1. İşlenen Veriler</h2>
+  <ul>
+    <li>Hesap bilgileri: kuruluş adı, e-posta adresi, rol ve tek yönlü özetlenmiş (PBKDF2-SHA256) parola.</li>
+    <li>Hizmet verileri: yüklediğiniz teknik doküman paketleri, üretilen denetim raporları ve kuruluş içi işlem kayıtları.</li>
+    <li>Oturum güvenliği: yalnızca sunucu tarafı SHA-256 özetli oturum belirteçleri (reklam/izleme çerezi kullanılmaz).</li>
+  </ul>
+  <h2>2. Veri İşleme Amacı ve Aktarım</h2>
+  <p>Yüklenen dokümanlar yalnızca talep ettiğiniz yapısal izlenebilirlik denetimini
+  gerçekleştirmek amacıyla salt-okunur işlenir. Web denetimlerinde doküman içerikleri
+  harici yapay zekâ (LLM) servislerine <b>gönderilmez</b>. Üçüncü taraflarla reklam
+  veya pazarlama amacıyla veri paylaşılmaz.</p>
+  <h2>3. Veri Silme Hakkı</h2>
+  <p>Kuruluş sahibi, <b>Kullanıcılar</b> sayfasındaki silme aracı üzerinden kuruluşuna
+  ait tüm kullanıcıları, projeleri, paketleri ve raporları istediği zaman kalıcı olarak
+  silebilir. Ek talepler için <a href="mailto:{sales}">{sales}</a> adresine yazabilirsiniz.</p>
+</div>""", user=user)
+
+
+def terms_page(user: dict | None = None) -> bytes:
+    return page("Kullanım Koşulları", f"""
+<div class="card">
+  <h1>Kullanım Koşulları ve Sorumluluk Sınırı</h1>
+  <h2>1. Hizmetin Kapsamı</h2>
+  <p>Kanıtİzi, yüklenen teknik doküman paketlerinde yapısal izlenebilirlik,
+  kimlik benzersizliği, bağlantı bütünlüğü ve üstbilgi kontrolleri yapan
+  deterministik bir ön-denetim aracıdır.</p>
+  <h2>2. Sertifikasyon ve Uygunluk Sınırı</h2>
+  <p>Kanıtİzi raporları (<code>OK</code> / <code>HOLD</code> / <code>INCOMPLETE</code>)
+  herhangi bir uluslararası standarda (ISO 26262, IEC 62304, DO-178C vb.) tam uygunluk
+  veya resmi sertifikasyon garantisi <b>vermez</b>. Nihai mühendislik ve kalite onayı
+  kullanıcı kuruluşa aittir.</p>
+  <h2>3. Kullanım Kuralları</h2>
+  <p>Kullanıcılar yalnızca yasal olarak işleme yetkisine sahip oldukları dokümanları
+  yüklemeyi ve sistemi kötüye kullanmamayı (otomatik spam kayıt, zararlı arşiv yükleme vb.)
+  kabul eder.</p>
 </div>""", user=user)

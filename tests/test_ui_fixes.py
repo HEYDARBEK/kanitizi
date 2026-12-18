@@ -37,6 +37,14 @@ class CssFixTests(unittest.TestCase):
     def test_badge_incomplete_class(self):
         self.assertIn(".badge-incomplete", CSS)
 
+    def test_report_badge_tones_wcag(self):
+        """Rapor inline CSS'i (render.py) WCAG AA dışı eski ton taşımaz."""
+        from kanitizi import render
+        for eski in ("#b7950b", "#7f8c8d;}.skip", "#d35400"):
+            self.assertNotIn(eski, render._HTML_CSS)
+        for yeni in ("#8a6a00", "#b34700", "#5c6b78"):
+            self.assertIn(yeni, render._HTML_CSS)
+
     def test_incomplete_badge_contrast_aa(self):
         """#8a6a00 zemininde beyaz metin WCAG AA (>= 4.5) sağlar."""
         def lum(hexcolor):
@@ -118,7 +126,9 @@ class ReportLanguageTests(unittest.TestCase):
         out = Path(res["out_dir"])
         md = (out / "report.md").read_text(encoding="utf-8")
         self.assertIn("# Kanıtİzi Denetim Raporu — 29148-broken", md)
-        self.assertIn("Koşum kimliği", md)  # run_id meta tablosunda
+        # koşum kimliği tabloda değil, küçük teknik referans satırında
+        self.assertIn("Teknik referans — koşum:", md)
+        self.assertNotIn("| Koşum kimliği |", md)
         html = (out / "report.html").read_text(encoding="utf-8")
         self.assertIn(
             "<title>Kanıtİzi Denetim Raporu — 29148-broken</title>", html)
@@ -143,6 +153,146 @@ class ReportLanguageTests(unittest.TestCase):
         self.assertNotIn("evaluate.py", joined)
         self.assertNotIn("v2 kapsamı", joined)
         self.assertIn("anlamsal", joined)
+
+
+class Round2ReportLanguageTests(unittest.TestCase):
+    """v4.4.2 — müşteri dili: iç kod yok, gerçek gerekçe, Türkçe
+    kontrol adları, koşullu sonraki adım, teknik referans küçük."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="kanitizi-r2-")
+
+    def _run(self, pkg, preset):
+        return cli.run_audit(str(PKGS / pkg), self.tmp, no_llm=True,
+                             preset_name=preset)
+
+    def _run_fixture(self, name, preset):
+        fix = ROOT / "tests" / "fixtures" / "v44" / name
+        return cli.run_audit(str(fix), self.tmp, no_llm=True,
+                             preset_name=preset)
+
+    def _texts(self, res):
+        out = Path(res["out_dir"])
+        md = (out / "report.md").read_text(encoding="utf-8")
+        html = (out / "report.html").read_text(encoding="utf-8")
+        return md, html
+
+    def test_incomplete_reason_translated_with_next_step(self):
+        res = self._run_fixture("wrong-profile", "iso26262")
+        self.assertEqual(res["manifest"].verdict, "INCOMPLETE")
+        md, html = self._texts(res)
+        for text in (md, html):
+            self.assertIn("Profil uyuşmazlığı", text)
+            self.assertNotIn("[profile_not_applicable]", text)
+            self.assertIn("Sonraki adım", text)
+            self.assertIn("Doğru profili seçerek denetimi yeniden "
+                          "çalıştırın", text)
+
+    def test_next_step_absent_when_reason_is_different(self):
+        """Öneri yalnız gerçek neden profil uyuşmazlığıysa görünür."""
+        res = self._run_fixture("missing-column", "generic")
+        self.assertEqual(res["manifest"].verdict, "INCOMPLETE")
+        md, html = self._texts(res)
+        for text in (md, html):
+            self.assertIn("Eksik iz kolonu", text)
+            self.assertNotIn("Doğru profili seçerek", text)
+            self.assertIn("kayıt defterine ekleyip denetimi yeniden "
+                          "çalıştırın", text)
+
+    def test_summary_carries_real_reason_not_zero(self):
+        """Özet, gerçek gerekçeyi taşır — '0 gerekçeyle' çelişkisi yok."""
+        res = self._run_fixture("wrong-profile", "iso26262")
+        md, _ = self._texts(res)
+        summary = md.split("## Yönetici özeti")[1].split("##")[0]
+        self.assertIn("eşleşmedi", summary)
+        self.assertNotIn("0 gerekçeyle", summary)
+
+    def test_no_agent_mode_note_in_customer_surface(self):
+        res = self._run("29148-broken", "iso29148")
+        md, html = self._texts(res)
+        for text in (md, html):
+            self.assertNotIn("ajan modu", text)
+            self.assertNotIn("Şablon özeti", text)
+
+    def test_check_names_turkish_in_reports(self):
+        res = self._run("29148-broken", "iso29148")
+        md, html = self._texts(res)
+        for text in (md, html):
+            self.assertIn("YAML sözleşme denetimi", text)
+            self.assertIn("İzlenebilirlik kapanışı", text)
+            self.assertNotIn("yaml_parse_contract", text)
+            self.assertNotIn("xref_docs_closure", text)
+
+    def test_raw_check_name_kept_in_manifest(self):
+        """Ham kontrol adı teknik alanda (JSON) korunur."""
+        res = self._run("29148-broken", "iso29148")
+        man = (Path(res["out_dir"]) / "run_manifest.json"
+               ).read_text(encoding="utf-8")
+        self.assertIn("yaml_parse_contract", man)
+
+    def test_tech_ref_small_and_current_version(self):
+        res = self._run("29148-broken", "iso29148")
+        md, html = self._texts(res)
+        from kanitizi import __version__
+        self.assertIn(f"araç sürümü: v{__version__}", md)
+        self.assertIn(f"v{__version__}", html)
+        self.assertIn("Teknik referans", md)
+
+    def test_meta_customer_fields_first(self):
+        """Meta tablosunda karar ve bulgular koşum kimliğinden önce."""
+        res = self._run("29148-broken", "iso29148")
+        md, _ = self._texts(res)
+        meta = md.split("| Alan | Değer |")[1].split("<small>")[0]
+        self.assertLess(meta.find("Kapı kararı"),
+                        meta.find("Dosya sayısı"))
+        self.assertNotIn("Koşum kimliği", meta)  # tablodan çıktı
+
+
+class MobileNavTests(unittest.TestCase):
+    """v4.4.2 — hamburger menü: erişilebilir tetikleyici + panel."""
+
+    def test_nav_toggle_button_with_aria(self):
+        from web import templates
+        html = templates.page("T", "b", user={
+            "role": "owner", "org_name": "O", "email": "a@b.c",
+            "org_plan": "pilot"}).decode("utf-8")
+        self.assertIn('class="nav-toggle"', html)
+        self.assertIn('aria-expanded="false"', html)
+        self.assertIn('aria-controls="navMenu"', html)
+        self.assertIn('id="navMenu"', html)
+        # menü öğeleri panel içinde kalmalı
+        for item in ("Kullanıcılar", "Denetim kaydı", "Standartlar",
+                     "Çıkış"):
+            self.assertIn(item, html)
+
+    def test_css_has_hamburger_rules(self):
+        self.assertIn(".nav-toggle{display:none", CSS)
+        self.assertIn(".nav-right.open{display:flex", CSS)
+        self.assertIn("@media(max-width:640px)", CSS)
+
+    def test_appjs_has_toggle_logic(self):
+        js_text = (ROOT / "web" / "static" / "app.js"
+                   ).read_text(encoding="utf-8")
+        self.assertIn("navToggle", js_text)
+        self.assertIn("aria-expanded", js_text)
+        self.assertIn("Escape", js_text)
+
+    def test_web_incomplete_reasons_translated(self):
+        from web import templates
+        run = {"id": "r1", "status": "done", "verdict": "INCOMPLETE",
+               "findings_total": 0, "findings_by_priority": "{}",
+               "preset": "iso26262", "project_id": "p1",
+               "package_name": "pkg",
+               "incomplete_reasons": [
+                   {"code": "profile_not_applicable",
+                    "message": "profil iso26262 gereksinim önekleri "
+                               "eşleşmedi"}]}
+        html = templates.run_page(
+            {"role": "member", "org_name": "T", "email": "t@t.test"},
+            run).decode("utf-8")
+        self.assertIn("Profil uyuşmazlığı", html)
+        self.assertNotIn("[profile_not_applicable]", html)
+        self.assertIn("Doğru profili seçerek", html)
 
 
 if __name__ == "__main__":

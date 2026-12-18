@@ -4,6 +4,7 @@ Kullanım:
   python tools/evaluate.py                      # eval/*.json tamamı
   python tools/evaluate.py --gt eval/customer-package.json
   python tools/evaluate.py --min-f1 0.9         # CI eşiği (default 1.0)
+  python tools/evaluate.py --tmp-dir ./tmp      # geçici dosya kökü
 
 Ground-truth dosya biçimi:
   {
@@ -64,6 +65,8 @@ def main(argv=None) -> int:
                     help="Kabul eşiği (default 1.0; altında çıkış 1)")
     ap.add_argument("--report", default="output/eval-report.json",
                     help="JSON rapor yolu")
+    ap.add_argument("--tmp-dir", default=None,
+                    help="Denetim çıktıları için yazılabilir geçici klasör")
     args = ap.parse_args(argv)
 
     gt_paths = ([Path(p) for p in args.gt] if args.gt
@@ -82,7 +85,8 @@ def main(argv=None) -> int:
             print(f"ATLANDI (paket yok): {gt['package']}", file=sys.stderr)
             continue
         with tempfile.TemporaryDirectory(
-                prefix="kanitizi-eval-", ignore_cleanup_errors=True) as tmp:
+                prefix="kanitizi-eval-", dir=args.tmp_dir,
+                ignore_cleanup_errors=True) as tmp:
             run = run_audit(str(pkg), out=tmp, no_llm=True, quiet=True,
                             preset_name=gt.get("preset", "generic"))
         res = evaluate_findings(run["findings"], gt["expected"],
@@ -92,7 +96,9 @@ def main(argv=None) -> int:
         bucket = reg_results if gt.get("regression") else results
         bucket.append(res)
         kind = "REGRESYON " if gt.get("regression") else "DOĞRULUK  "
-        flag = "✅" if res.f1 >= args.min_f1 else "❌"
+        # Windows CP1254/CP850 konsolları sembol karakterlerini yazamayabilir.
+        # Değerlendirme çıktısı makine ve CI ortamlarında ASCII kalmalıdır.
+        flag = "[OK]" if res.f1 >= args.min_f1 else "[FAIL]"
         print(f"{flag} [{kind}] {gt['package']:48s} P={res.precision:.2f} "
               f"R={res.recall:.2f} F1={res.f1:.2f} "
               f"(TP={res.tp} FP={res.fp} FN={res.fn})")
@@ -124,10 +130,10 @@ def main(argv=None) -> int:
                   encoding="utf-8")
     print(f"Rapor: {rp}")
     if failed:
-        print(f"❌ {len(failed)} paket F1 eşiğinin altında: {failed}",
+        print(f"[FAIL] {len(failed)} paket F1 eşiğinin altında: {failed}",
               file=sys.stderr)
         return 1
-    print(f"✅ Tümü F1 ≥ {args.min_f1}")
+    print(f"[OK] Tümü F1 >= {args.min_f1}")
     return 0
 
 

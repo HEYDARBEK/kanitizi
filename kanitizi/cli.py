@@ -29,7 +29,7 @@ from .presets import catalog as standards_catalog
 from .render import write_index, write_reports
 
 
-def _member_presets(preset_name: str) -> list:
+def _member_presets(preset_name: str, allow_file_path: bool = True) -> list:
     """Bir preset ifadesinin bileşen profillerini döndürür.
 
     'a,b' / 'a+b' → [preset a, preset b]; tek isim → [preset]; boş ya da
@@ -39,9 +39,9 @@ def _member_presets(preset_name: str) -> list:
     spec = (preset_name or "generic").strip()
     if "," in spec or "+" in spec:
         parts = [p.strip() for p in _re.split(r"[,+]", spec) if p.strip()]
-        return [load_profiles(p) for p in parts] if parts \
+        return [load_profiles(p, allow_file_path=allow_file_path) for p in parts] if parts \
             else [load_preset(None)]
-    return [load_profiles(spec)]
+    return [load_profiles(spec, allow_file_path=allow_file_path)]
 
 KNOWN_LIMITATIONS = [
     "Denetim yapısal ve deterministiktir; doküman içeriğinin anlamsal "
@@ -123,7 +123,8 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
               no_llm: bool = False, preset_name: str = "generic",
               req_prefixes: str | None = None, quiet: bool = False,
               draft_registry: bool = False, compare: str | None = None,
-              brand: str = "", target_label: str = "") -> dict:
+              brand: str = "", target_label: str = "",
+              allow_file_preset: bool = True) -> dict:
     """Bir denetim koşumu yürütür ve sonuç özeti döner.
 
     Dönen sözlük: run_id, out_dir, manifest (RunManifest), findings.
@@ -137,7 +138,7 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" \
         + uuid.uuid4().hex[:6]
 
-    preset = load_profiles(preset_name)
+    preset = load_profiles(preset_name, allow_file_path=allow_file_preset)
     if req_prefixes:
         preset.requirement_prefixes = [p.strip().upper()
                                        for p in req_prefixes.split(",") if p.strip()]
@@ -174,7 +175,7 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
         by_priority[f.priority] = by_priority.get(f.priority, 0) + 1
 
     # v4.4 — değerlendirilebilirlik: sessiz geçişler OK üretemez.
-    member_presets = _member_presets(preset_name)
+    member_presets = _member_presets(preset_name, allow_file_path=allow_file_preset)
     c5_selected = not selected or "C5" in selected
     reasons = evaluability_reasons(ctx, preset, member_presets, results,
                                    c5_selected,
@@ -196,7 +197,8 @@ def run_audit(target: str, out: str = "output", checks: list[str] | None = None,
                   else "fallback" if llm_info else "disabled")
     if summary_text is None:
         summary_text = _template_summary(findings, {
-            "target_file_count": file_count, "verdict": verdict})
+            "target_file_count": file_count, "verdict": verdict,
+            "incomplete_reasons": reasons, "preset": preset.name})
 
     # read-only kanıtı: koşum sonrası hedef özeti
     digest_after, _ = digest_target(ctx.root)

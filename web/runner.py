@@ -101,6 +101,7 @@ class AuditRunner:
                 target_label=pkg["display_name"],
                 quiet=True,
                 draft_registry=True,
+                allow_file_preset=False,
             )
             m = result["manifest"]
             # Koşullu yazım: watchdog bu koşumu zaman aşımıyla error'a

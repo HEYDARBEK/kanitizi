@@ -22,10 +22,10 @@ evidence_expectations:
   - Tehlike analizi ve risk sınıflandırması (HARA)
   - Fonksiyonel güvenlik değerlendirme raporu
 check_mapping:
-  C1: "Güvenlik belirtimlerinin yapısal doğruluğu"
-  C2: "Belirtim içi tutarlılık (ASIL terminolojisi)"
-  C3: "Güvenlik dokümanı envanteri ve referans geçerliliği"
-  C4: "Güvenlik doküman bağlantılarının bütünlüğü"
+  C1: "YAML ve kaynak dosya yapısal doğruluğu"
+  C2: "JSON Schema sözleşme doğrulaması (varsa)"
+  C3: "Doküman envanteri ve çapraz referans geçerliliği"
+  C4: "Doküman içi yerel bağlantıların bütünlüğü"
   C5: "Güvenlik gereksinimi→doğrulama kapanışı"
   C6: "Referans bütünlüğü (tanımsız gereksinim izi)"
-  C7: "Güvenlik belirtimi durum/sürüm disiplini"
+  C7: "Belirtim durum/sürüm üstbilgi disiplini"

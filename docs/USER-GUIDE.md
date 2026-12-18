@@ -1,6 +1,6 @@
 # Kanıtİzi Kullanım Kılavuzu
 
-**Sürüm:** 4.3 · Hedef okur: ilk kez Kanıtİzi kullanacak mühendis ve
+**Sürüm:** 4.4.4 · Hedef okur: ilk kez Kanıtİzi kullanacak mühendis ve
 danışman. Bu kılavuz kurulumdan ilk rapora kadar olan yolu 30 dakikada
 tamamlamanız için yazılmıştır.
 
@@ -16,7 +16,7 @@ pip install -r requirements.txt      # PyYAML + jsonschema
 Doğrulama:
 
 ```bash
-python -m unittest discover -s tests   # 142 test OK
+python -m pytest -q                     # 209 test OK
 python run.py --version
 ```
 
@@ -78,8 +78,8 @@ yazılmaz** (koşum öncesi/sonrası SHA-256 özeti doğrulanır).
 
 ## 4. Rapor nasıl okunur
 
-- **Kapı kararı:** P0 (release blocker) bulgu yoksa **OK**, varsa
-  **HOLD**. P1/P2 bulgular kararı tek başına etkilemez. Denetim kapsam
+- **Kapı kararı:** P0 (release blocker) veya P1 (kritik) bulgu yoksa **OK**,
+  varsa **HOLD**. P2/P3 bulgular kararı tek başına etkilemez. Denetim kapsam
   koşulları sağlanmadan tamamlandıysa (seçilen profil pakette hiç
   gereksinim öneki eşleştiremedi, zorunlu iz kolonu registry'de hiç
   yok ya da bir kontrol teknik hata verdi) karar **INCOMPLETE**'tir —

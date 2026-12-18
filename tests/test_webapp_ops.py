@@ -411,7 +411,16 @@ class OpsE2ETests(unittest.TestCase):
         with urllib.request.urlopen(self._url("/healthz"), timeout=10) as r:
             d = json.loads(r.read().decode("utf-8"))
         self.assertEqual(d["status"], "ok")
+        self.assertEqual(d["service"], "kanitizi-web")
+        self.assertEqual(d["version"], "4.4.4")
         self.assertIn("pending_runs", d)
+
+    def test_05b_readyz_reports_database_and_data_root(self):
+        with urllib.request.urlopen(self._url("/readyz"), timeout=10) as r:
+            self.assertEqual(r.status, 200)
+            d = json.loads(r.read().decode("utf-8"))
+        self.assertEqual(d["status"], "ready")
+        self.assertEqual(d["checks"], {"data_root": True, "database": True})
 
     def test_06_quota_blocks_upload(self):
         op = self._opener()

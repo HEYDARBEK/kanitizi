@@ -1,0 +1,58 @@
+# Kanıtİzi — Düşük Bütçeli Tek-Sunucu Üretim Kurulumu (Docker + Otomatik HTTPS)
+# Kullanım:
+#   KANITIZI_DOMAIN=kanitizi.sirketiniz.com docker compose -f docker-compose.prod.yml up -d --build
+
+services:
+  kanitizi:
+    build: .
+    image: kanitizi:4.4.4
+    restart: unless-stopped
+    expose:
+      - "8780"
+    volumes:
+      - kanitizi-data:/var/lib/kanitizi
+    environment:
+      KANITIZI_DATA: /var/lib/kanitizi
+      KANITIZI_BEHIND_PROXY: "1"
+      KANITIZI_DEFAULT_PLAN: "${KANITIZI_DEFAULT_PLAN:-free}"
+      KANITIZI_QUOTA_GB: "${KANITIZI_QUOTA_GB:-15}"
+      KANITIZI_BACKUP_HOURS: "${KANITIZI_BACKUP_HOURS:-6}"
+      KANITIZI_BACKUP_KEEP: "${KANITIZI_BACKUP_KEEP:-14}"
+      KANITIZI_REG_HOURLY_LIMIT: "${KANITIZI_REG_HOURLY_LIMIT:-5}"
+      KANITIZI_SALES_EMAIL: "${KANITIZI_SALES_EMAIL:-satis@kanitizi.com}"
+      KANITIZI_PUBLIC_BASE_URL: "https://${KANITIZI_DOMAIN:-localhost}"
+      KANITIZI_SMTP_HOST: "${KANITIZI_SMTP_HOST:-}"
+      KANITIZI_SMTP_PORT: "${KANITIZI_SMTP_PORT:-587}"
+      KANITIZI_SMTP_SECURITY: "${KANITIZI_SMTP_SECURITY:-starttls}"
+      KANITIZI_SMTP_USER: "${KANITIZI_SMTP_USER:-}"
+      KANITIZI_SMTP_PASSWORD: "${KANITIZI_SMTP_PASSWORD:-}"
+      KANITIZI_MAIL_FROM: "${KANITIZI_MAIL_FROM:-}"
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      KANITIZI_DOMAIN: "${KANITIZI_DOMAIN:-localhost}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - kanitizi
+
+volumes:
+  kanitizi-data:
+  caddy-data:
+  caddy-config:
